@@ -29,6 +29,8 @@ extern void rvtt_mov_error (const rtx_insn *) ATTRIBUTE_COLD;
 extern rtx rvtt_gen_rtx_creg (machine_mode, unsigned sfpu_regno);
 extern rtx rvtt_gen_rtx_noval (machine_mode);
 extern bool rvtt_merge_lv_src (rtx *lv, rtx *src, rtx *commute = nullptr);
+extern void rvtt_emit_replay_int (rtx mem, rtx insn, rtx synth, rtx (&start_length)[2],
+				  rtx exec, rtx load, rtx last, rtx mutex);
 
 extern void rvtt_substitute_value (tree orig, tree replacement);
 

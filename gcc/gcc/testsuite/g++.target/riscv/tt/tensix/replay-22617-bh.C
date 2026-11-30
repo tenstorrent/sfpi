@@ -99,7 +99,7 @@ void three (volatile unsigned *ptr)
 **	lw	a5,0\(a0\)
 **	beq	a5,zero,.L9
 **	TTREPLAY	2, 4, 1, 1
-**  SFPNOP
+**	SFPNOP
 **	SFPLOAD	L0, 0, 0, 0
 **	SFPMUL	L0, L0, L0, 0
 **	SFPMUL	L0, L0, L0, 0

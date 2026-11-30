@@ -250,6 +250,10 @@ RVTT_FN (ttinsn,               ,,VOID_FTYPE_XTT_IPTR_USI_USI_USI_USI,           
 RVTT_FN (ttreplay,             ,,VOID_FTYPE_XTT_IPTR_USI_USI_USI_USI_USI_USI,                VOL|IMM(2), ({CU,5,14},{CU,5,4,1},{CU,1},{CU,1}), ECF)
 RVTT_OVR(ttreplay,      qsr,_qsr,VOID_FTYPE_XTT_IPTR_USI_USI_USI_USI_USI_USI_USI_USI,        VOL|IMM(2), ({CU,5,14},{CU,5,4,1},{CU,1},{CU,1},{CU,1},{CU,1}), ECF)
 
+RVTT_FN (ttreplay_op,          ,,VOID_FTYPE_USI,                                             VOL|EMP, ({CU,0}), ECF)
+// This is a phoney iptr builtin
+RVTT_FN (ttreplay_reserve,     ,,VOID_FTYPE_XTT_IPTR_USI_USI_USI_USI,                        VOL|EMP|IMM(2), ({CU,5,14},{CU,5,4,1}), ECF)
+
 RVTT_FN (ttincrwc,             ,,VOID_FTYPE_SI_SI_SI_SI,                                     VOL, ({CS,6},{CS,4},{CS,4},{CS,4}), ECF)
 
 // Make sure the last defn is never something we ask for get-live of.

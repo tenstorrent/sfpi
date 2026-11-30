@@ -257,6 +257,8 @@ immvar_gather (std::unordered_set<gphi *> &phis,
 {
   if (!insnd->has_iptr ())
     return false;
+  if (insnd->is_empty ())
+    return false;
 
   int num_imms = insnd->num_imms () ? insnd->num_imms () : 1;
   unsigned non_const_mask = 0;
