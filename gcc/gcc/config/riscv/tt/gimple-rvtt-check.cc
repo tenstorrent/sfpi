@@ -262,14 +262,17 @@ check_early (function *fn)
 	    auto *call = as_a <gcall *> (*gsi);
 	    changed |= check_int_args (true, insnd, call);
 
-	    if (riscv_tt_fix_qsr_replay > 0 && insnd->id == rvtt_insn_data::ttreplay)
+	    if (riscv_tt_fix_qsr_replay > 0
+		&& (insnd->id == rvtt_insn_data::ttreplay
+		    || insnd->id == rvtt_insn_data::ttreplay_op))
 	      {
 		// Quasar erratum, cannot exec-while-loading
-		tree op = gimple_call_arg (call, insnd->imm_arg () + 4);
+		unsigned exec_arg = insnd->id == rvtt_insn_data::ttreplay
+		  ? insnd->imm_arg () + 4 : 3;
+		tree op = gimple_call_arg (call, exec_arg);
 		if (!integer_zerop (op))
 		  error_at (gimple_nonartificial_location (call),
-			    "Quasar replay instruction cannot exec-while-load, "
-			    "your program will behave erratically");
+			    "Quasar replay instruction cannot exec-while-load");
 	      }
 
 	    for (unsigned argno = 0, limit = gimple_call_num_args (call);

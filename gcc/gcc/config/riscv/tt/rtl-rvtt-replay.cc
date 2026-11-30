@@ -34,6 +34,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "insn-attr.h"
 #include "insn-codes.h"
 #include "recog.h"
+#include "diagnostic.h"
 #include "rvtt-protos.h"
 
 // Look for repeated sequences of Tensix insns, and use REPLAy/ instruction for
@@ -121,40 +122,65 @@ using replay_map = std::map<unsigned, std::vector<unsigned>>;
 using replay_active = std::vector<replay_sequence *>;
 
 enum REPLAY_TYPE {REPLAY_none,
-		  REPLAY_playback,
-		  REPLAY_capture_known_length,
-		  REPLAY_capture_unknown_length};
+		  REPLAY_insn = 1 << 0,
+		  REPLAY_capture = 1 << 1,
+		  REPLAY_op = 1 << 2,
+		  REPLAY_length_unknown = 1 << 3};
 
 static REPLAY_TYPE
 is_replay_insn (replay_span &span, rtx_insn *insn)
 {
-  if (recog_memoized (insn) != CODE_FOR_rvtt_ttreplay_int)
-    return REPLAY_none;
-
-  auto pattern = PATTERN (insn);
-
-  span.begin = span.end = 0;
-
-  auto type = REPLAY_capture_known_length;
-  auto start = XVECEXP (pattern, 0, rvtt_synth::IX_src + 1);
-  if (CONST_INT_P (start))
-    span.begin = INTVAL (start);
-  else
-    span.end = 65535;
-
-  auto len = XVECEXP (pattern, 0, rvtt_synth::IX_src + 2);
-  if (!CONST_INT_P (len))
+  auto code = recog_memoized (insn);
+  unsigned start_op = 1;
+  switch (code)
     {
-      type = REPLAY_capture_unknown_length;
-      span.end = 65535;
+    default:
+      return REPLAY_none;
+
+    case CODE_FOR_rvtt_ttreplay_int:
+      start_op = rvtt_synth::IX_src + 1;
+      [[fallthrough]];
+
+    case CODE_FOR_rvtt_ttreplay_op_int:
+    case CODE_FOR_rvtt_ttreplay_op_int_nv:
+      auto pattern = PATTERN (insn);
+
+      if (code == CODE_FOR_rvtt_ttreplay_op_int)
+	pattern = SET_SRC (pattern);
+
+      span.begin = span.end = 0;
+
+      auto type = REPLAY_insn;
+      auto start = XVECEXP (pattern, 0, start_op + 0);
+      if (CONST_INT_P (start))
+	span.begin = INTVAL (start);
+      else
+	span.end = 65535;
+
+      auto len = XVECEXP (pattern, 0, start_op + 1);
+      if (!CONST_INT_P (len))
+	{
+	  type = REPLAY_TYPE (type | REPLAY_length_unknown);
+	  span.end = 65535;
+	}
+      else if (!span.end)
+	span.end = span.begin + INTVAL (len);
+
+      if (INTVAL (XVECEXP (pattern, 0, start_op + 3)))
+	{
+	  type = REPLAY_TYPE (type | REPLAY_capture);
+	  if (code != CODE_FOR_rvtt_ttreplay_int)
+	    {
+	      // We do not know where this insn is being executed, disable replay
+	      // in this function.
+	      warning_at (INSN_LOCATION (insn), 0,
+			  "%<rvtt_ttreplay_op%> used to record, inhibiting replay optimization");
+	      span.begin = 0, span.end = 65535;
+	    }
+	}
+
+      return type;
     }
-  else if (!span.end)
-    span.end = span.begin + INTVAL (len);
-
-  if (!INTVAL (XVECEXP (pattern, 0, rvtt_synth::IX_src + 4)))
-    type = REPLAY_playback;
-
-  return type;
 }
 
 // Scan insns of bb computing hashes and must_end.
@@ -209,13 +235,16 @@ scan_insns (std::vector<replay_info> &info, basic_block bb)
 	replay_span span;
 	if (auto type = is_replay_insn (span, insn))
 	  {
-	    if (type == REPLAY_capture_unknown_length)
-	      // We don't know where this ends, so have to stop scanning the
-	      // BB.
-	      break;
+	    if (type & REPLAY_capture)
+	      {
+		if (type & REPLAY_length_unknown)
+		  // We don't know where this ends, so have to stop scanning the
+		  // BB.
+		  break;
 
-	    if (type == REPLAY_capture_known_length)
-	      shadow = span.end - span.begin;
+		gcc_assert (!(type & REPLAY_op));
+		shadow = span.end - span.begin;
+	      }
 	    continue;
 	  }
 
@@ -687,14 +716,20 @@ transform (function *cfn, unsigned buffer_size)
 		shadow--;
 	      continue;
 	    }
-	  if (shadow)
+	  if (dump_file)
+	    {
+	      fprintf (dump_file, "User replay %#x [%u,%u): ", unsigned (type), span.begin, span.end);
+	      dump_insn_slim (dump_file, insn);
+	    }
+	  
+	  if (shadow && !(type & REPLAY_op))
 	    {
 	      if (dump_file)
 		fprintf (dump_file, "User capturing or replaying during capture\n");
 	      return;
 	    }
 
-	  if (type != REPLAY_playback)
+	  if (type & REPLAY_capture)
 	    shadow = span.end - span.begin;
 
 	  // Cut out [from,to) from replay_spans.

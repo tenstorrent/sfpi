@@ -61,7 +61,20 @@ gather_insns (function *fn, std::unordered_set<gcall *> &insns, std::vector<gcal
 	      {
 		if (dump_file)
 		  print_gimple_stmt (dump_file, call, 0);
-		worklist.push_back (call);
+		if (insnd->id == rvtt_insn_data::ttreplay_op)
+		  {
+		    // drop opcode operand if result is not used.  Then let regular
+		    // DCE cleanup.
+		    if (!gimple_call_lhs (call))
+		      {
+			gimple_call_set_arg (call, 0, integer_zero_node);
+			update_stmt (call);
+			if (dump_file)
+			  print_gimple_stmt (dump_file, call, 0);
+		      }
+		  }
+		else
+		  worklist.push_back (call);
 	      }
 	    else
 	      insns.insert (call);

@@ -106,6 +106,7 @@
 
   UNSPECV_TTINSN
   UNSPECV_TTREPLAY
+  UNSPECV_TTREPLAY_OP
   UNSPECV_TTINCRWC
 ])
 
@@ -2932,38 +2933,10 @@
      ] UNSPECV_TTREPLAY)]
   "TARGET_XTT_TENSIX_WH_BH"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
-  unsigned csts[2] = {0, 0};
-  bool all_const = true;
-  for (unsigned ix = 2; ix--;)
-    if (CONST_INT_P (operands[1 + ix]))
-      csts[ix] = UINTVAL (operands[1 + ix]);
-    else
-      {
-        operands[1 + ix] = rvtt_gen_rtx_noval (GET_MODE (operands[1 + ix]));
-        all_const = false;
-      }
-  if (!all_const)
-    {
-      mem = gen_rtx_MEM (SImode, operands[0]);
-      int op
-        = TARGET_XTT_TENSIX_WH  ? TT_OP_WH_REPLAY (csts[0], csts[1],
-                         INTVAL (operands[5]), INTVAL (operands[6]))
-        : TARGET_XTT_TENSIX_BH  ? TT_OP_BH_REPLAY (csts[0], csts[1],
-	                 INTVAL (operands[5]), INTVAL (operands[6]))
-        : (gcc_unreachable (), 0);
-      opc = GEN_INT (op);
-      enc = GEN_INT (rvtt_synth (UINTVAL (operands[4])));
-      insn = operands[3];
-    }
-
-  emit_insn (gen_rvtt_ttreplay_int
-    (mem, opc, enc, insn, rvtt_gen_rtx_noval (XTT32SImode),
-     operands[1], operands[2],
-     operands[5], operands[6], CONST0_RTX (SImode), CONST0_RTX (SImode)));
+  rtx start_length[] = {operands[1], operands[2]};
+  rvtt_emit_replay_int (operands[0], operands[3], operands[4],
+    start_length, operands[5], operands[6],
+    CONST0_RTX (SImode), CONST0_RTX (SImode));
   DONE;
 })
 
@@ -2981,37 +2954,10 @@
      ] UNSPECV_TTREPLAY)]
   "TARGET_XTT_TENSIX_QSR"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
-  unsigned csts[2] = {0, 0};
-  bool all_const = true;
-  for (unsigned ix = 2; ix--;)
-    if (CONST_INT_P (operands[1 + ix]))
-      csts[ix] = UINTVAL (operands[1 + ix]);
-    else
-      {
-        operands[1 + ix] = rvtt_gen_rtx_noval (GET_MODE (operands[1 + ix]));
-        all_const = false;
-      }
-  if (!all_const)
-    {
-      mem = gen_rtx_MEM (SImode, operands[0]);
-      int op
-        = TARGET_XTT_TENSIX_QSR ? TT_OP_QSR_REPLAY (csts[0], csts[1],
-	                 INTVAL (operands[7]), INTVAL (operands[8]),
-			 INTVAL (operands[5]), INTVAL (operands[6]))
-        : (gcc_unreachable (), 0);
-      opc = GEN_INT (op);
-      enc = GEN_INT (rvtt_synth (UINTVAL (operands[4])));
-      insn = operands[3];
-    }
-
-  emit_insn (gen_rvtt_ttreplay_int
-    (mem, opc, enc, insn, rvtt_gen_rtx_noval (XTT32SImode),
-     operands[1], operands[2],
-     operands[5], operands[6], operands[7], operands[8]));
+  rtx start_length[] = {operands[1], operands[2]};
+  rvtt_emit_replay_int (operands[0], operands[3], operands[4],
+    start_length, operands[5], operands[6],
+    operands[7], operands[8]);
   DONE;
 })
 
@@ -3027,16 +2973,92 @@
      (match_operand:SI    7 "const_int_operand" "n,n") ;; exec-while-load
      (match_operand:SI    8 "const_int_operand" "n,n") ;; load
      (match_operand:SI    9 "const_int_operand" "n,n") ;; last
-     (match_operand:SI   10 "const_int_operand" "n,n") ;; set mutex
+     (match_operand:SI   10 "const_int_operand" "n,n") ;; set-mutex
      ] UNSPECV_TTREPLAY)]
   "TARGET_XTT_TENSIX"
   {
     return rvtt_synth::pattern (which_alternative,
-      TARGET_XTT_TENSIX_QSR ? "TTREPLAY\t%5, %6, %9, %10, %7, %8"
-      : "TTREPLAY\t%5, %6, %7, %8",
+      TARGET_XTT_TENSIX_QSR
+        ? "TTREPLAY\t%5, %6, %9, %10, %7, %8"
+        : "TTREPLAY\t%5, %6, %7, %8",
       operands, false, -1);
   }
   [(set_attr "type" "tensix")])
+
+(define_expand "rvtt_ttreplay_op"
+  [(set (match_operand:SI    0 "register_operand")
+     (unspec_volatile:SI [
+       (match_operand:SI    1 "reg_or_const_int_operand")
+       (match_operand:SI    2 "reg_or_const_int_operand")
+       (match_operand:SI    3 "reg_or_const_int_operand")
+       (match_operand:SI    4 "const_int_operand")
+       (match_operand:SI    5 "const_int_operand")
+       ] UNSPECV_TTREPLAY_OP))]
+  "TARGET_XTT_TENSIX_WH_BH"
+{
+  rtx start_length[] = {operands[2], operands[3]};
+  rvtt_emit_replay_op_int (operands[0], operands[1], start_length,
+    operands[4], operands[5], CONST0_RTX (SImode), CONST0_RTX (SImode));
+  DONE;
+})
+
+(define_expand "rvtt_ttreplay_op_qsr"
+  [(set (match_operand:SI    0 "register_operand")
+     (unspec_volatile:SI [
+       (match_operand:SI    1 "reg_or_const_int_operand")
+       (match_operand:SI    2 "reg_or_const_int_operand")
+       (match_operand:SI    3 "reg_or_const_int_operand")
+       (match_operand:SI    4 "const_int_operand")
+       (match_operand:SI    5 "const_int_operand")
+       (match_operand:SI    6 "const_int_operand")
+       (match_operand:SI    7 "const_int_operand")
+       ] UNSPECV_TTREPLAY_OP))]
+  "TARGET_XTT_TENSIX_QSR"
+{
+  rtx start_length[] = {operands[2], operands[3]};
+  rvtt_emit_replay_op_int (operands[0], operands[1], start_length,
+    operands[4], operands[5], operands[6], operands[7]);
+  DONE;
+})
+
+(define_insn "rvtt_ttreplay_op_int"
+  [(set (match_operand:SI    0 "register_operand" "=r")
+     (unspec_volatile:SI [
+       (match_operand:SI    1 "reg_or_const_int_operand" "0")
+       (match_operand:SI    2 "const_int_or_noval_operand" "nxn") ;; start
+       (match_operand:SI    3 "const_int_or_noval_operand" "nxn") ;; length
+       (match_operand:SI    4 "const_int_operand" "n") ;; exec-while-load
+       (match_operand:SI    5 "const_int_operand" "n") ;; load
+       (match_operand:SI    6 "const_int_operand" "n") ;; last
+       (match_operand:SI    7 "const_int_operand" "n") ;; set-mutex
+       ] UNSPECV_TTREPLAY_OP))]
+  "TARGET_XTT_TENSIX"
+  {
+    return TARGET_XTT_TENSIX_QSR
+      ? "# REPLAY_OP %2, %3, %6, %7, %4, %5  # %1"
+      : "# REPLAY_OP %2, %3, %4, %5  # %1";
+  }
+  [(set_attr "type" "tensix")
+   (set_attr "length" "0")])
+
+(define_insn "rvtt_ttreplay_op_int_nv"
+  [(unspec_volatile:SI [
+     (match_operand:SI    0 "const_int_operand" "J")
+     (match_operand:SI    1 "const_int_or_noval_operand" "nxn") ;; start
+     (match_operand:SI    2 "const_int_or_noval_operand" "nxn") ;; length
+     (match_operand:SI    3 "const_int_operand" "n") ;; exec-while-load
+     (match_operand:SI    4 "const_int_operand" "n") ;; load
+     (match_operand:SI    5 "const_int_operand" "n") ;; last
+     (match_operand:SI    6 "const_int_operand" "n") ;; set-mutex
+     ] UNSPECV_TTREPLAY_OP)]
+  "TARGET_XTT_TENSIX"
+  {
+    return TARGET_XTT_TENSIX_QSR
+      ? "# REPLAY_OP %1, %2, %5, %6, %3, %4"
+      : "# REPLAY_OP %1, %2, %3, %4";
+  }
+  [(set_attr "type" "tensix")
+   (set_attr "length" "0")])
 
 (define_insn "rvtt_ttincrwc"
   [(unspec_volatile:XTT32SI [

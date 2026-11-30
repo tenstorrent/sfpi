@@ -36,6 +36,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "attribs.h"
 #include "memmodel.h"
 #include "emit-rtl.h"
+#include "expr.h"
 #include "df.h"
 #include "ssa.h"
 #include "tree-ssa-propagate.h"
@@ -528,6 +529,71 @@ rvtt_merge_lv_src (rtx *lv, rtx *src, rtx *commute)
   *lv = gen_rtx_UNSPEC (XTT32SImode,
 			gen_rtvec (1, CONST0_RTX (SImode)), UNSPEC_SFPOMIT);
   return commuted;
+}
+
+void
+rvtt_emit_replay_int (rtx ptr, rtx val, rtx synth, rtx (&start_length)[2],
+		      rtx exec, rtx load, rtx last, rtx mutex)
+{
+  auto mem = CONST0_RTX (SImode);
+  auto opc = CONST0_RTX (SImode);
+  auto enc = CONST0_RTX (SImode);
+  auto insn = CONST0_RTX (SImode);
+  unsigned csts[2] = {0, 0};
+  bool all_const = true;
+
+  for (unsigned ix = 2; ix--;)
+    if (CONST_INT_P (start_length[ix]))
+      csts[ix] = UINTVAL (start_length[ix]);
+    else
+      {
+        start_length[ix] = rvtt_gen_rtx_noval (SImode);
+        all_const = false;
+      }
+
+  if (!all_const)
+    {
+      mem = gen_rtx_MEM (SImode, ptr);
+      int op
+        = TARGET_XTT_TENSIX_WH  ? TT_OP_WH_REPLAY (csts[0], csts[1],
+                         INTVAL (exec), INTVAL (load))
+        : TARGET_XTT_TENSIX_BH  ? TT_OP_BH_REPLAY (csts[0], csts[1],
+	                 INTVAL (exec), INTVAL (load))
+        : TARGET_XTT_TENSIX_QSR ? TT_OP_QSR_REPLAY (csts[0], csts[1],
+	                 INTVAL (last), INTVAL (mutex),
+			 INTVAL (exec), INTVAL (load))
+        : (gcc_unreachable (), 0);
+      opc = GEN_INT (op);
+      enc = GEN_INT (rvtt_synth (UINTVAL (synth)));
+      insn = val;
+    }
+
+  emit_insn (gen_rvtt_ttreplay_int
+    (mem, opc, enc, insn, rvtt_gen_rtx_noval (XTT32SImode),
+     start_length[0], start_length[1],
+     exec, load, last, mutex));
+}
+
+void
+rvtt_emit_replay_op_int (rtx dst, rtx src, rtx (&start_length)[2],
+			 rtx exec, rtx load, rtx last, rtx mutex)
+{
+  for (unsigned ix = 2; ix--;)
+    if (REG_P (start_length[ix]))
+      start_length[ix] = rvtt_gen_rtx_noval (SImode);
+
+  if (src == CONST0_RTX (SImode))
+    {
+      // There is no use of the opcode value itself, (a valid opcode can never be zero)
+      emit_move_insn (dst, src); // RTL DCE should elide this
+      emit_insn (gen_rvtt_ttreplay_op_int_nv
+		 (src, start_length[0], start_length[1],
+		  exec, load, last, mutex));
+    }
+  else
+    emit_insn (gen_rvtt_ttreplay_op_int
+	       (dst, src, start_length[0], start_length[1],
+		exec, load, last, mutex));
 }
 
 void
