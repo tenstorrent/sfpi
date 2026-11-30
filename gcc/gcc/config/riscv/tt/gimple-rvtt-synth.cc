@@ -117,6 +117,9 @@ split (function *fn)
 	if (!insnd->has_iptr ())
 	  continue;
 
+	if (insnd->is_empty ())
+	  continue;
+
 	auto *call = as_a <gcall *> (*gsi);
 	unsigned non_const_mask = 0;
 	unsigned num_non_const = 0;
