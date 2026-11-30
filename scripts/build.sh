@@ -27,29 +27,29 @@ tt_built=false
 BUILD=build
 while [ "$#" -ne 0 ] ; do
     case "$1" in
-	--binutils) binutils=true ;;
-	--build-id=*) sfpi_build="${1#*=}"
-		      if ! [[ $sfpi_build =~ ^[0-9]+$ ]]; then
-			  echo "$1 is not a decimal number" >&2
-			  exit 1
-		      fi
-		      ;;
-	--checking=*) gcc_checking="${1#*=}" ;;
-	--dejagnu) dejagnu=true ;;
-	--dir=*) BUILD="${1#*=}" ;;
-	--full) sfpi_base= ;;
-	--gdb) enable_gdb=--enable-gdb ;;
-	--infra) dejagnu=true sim=true ;;
-	--serial) NCPUS=1 ;;
-	--small) small_build=SMALL_BUILD=1 ;;
-	--test) dejagnu=true sim=true test_gcc=true test_binutils=true ;;
-	--test-binutils) dejagnu=true test_binutils=true ;;
-	--test-gcc) dejagnu=true sim=true test_gcc=true ;;
-	--test-tt) dejagnu=true test_tt=true ;;
-	--tt-built) tt_built=true ;;
-	--version=*) sfpi_version="${1#*=}" ;;
-	-*) echo "Unknown option '$1'" >&2 ; exit 2 ;;
-	*) break ;;
+        --binutils) binutils=true ;;
+        --build-id=*) sfpi_build="${1#*=}"
+                      if ! [[ $sfpi_build =~ ^[0-9]+$ ]]; then
+                          echo "$1 is not a decimal number" >&2
+                          exit 1
+                      fi
+                      ;;
+        --checking=*) gcc_checking="${1#*=}" ;;
+        --dejagnu) dejagnu=true ;;
+        --dir=*) BUILD="${1#*=}" ;;
+        --full) sfpi_base= ;;
+        --gdb) enable_gdb=--enable-gdb ;;
+        --infra) dejagnu=true sim=true ;;
+        --serial) NCPUS=1 ;;
+        --small) small_build=SMALL_BUILD=1 ;;
+        --test) dejagnu=true sim=true test_gcc=true test_binutils=true ;;
+        --test-binutils) dejagnu=true test_binutils=true ;;
+        --test-gcc) dejagnu=true sim=true test_gcc=true ;;
+        --test-tt) dejagnu=true test_tt=true ;;
+        --tt-built) tt_built=true ;;
+        --version=*) sfpi_version="${1#*=}" ;;
+        -*) echo "Unknown option '$1'" >&2 ; exit 2 ;;
+        *) break ;;
     esac
     shift
 done
@@ -64,58 +64,58 @@ if [[ -r $BUILD/version ]]; then
 elif [[ "$sfpi_version" == "" ]]; then
     # match and exclude are globs, not regexes. This is close enough.
     if ! sfpi_version=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' \
-			  --exclude '*-*' 2>/dev/null); then
-	# legacy version numbering with a 'v' prefix.
-	sfpi_version=$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' \
-			 --exclude 'v*-*' 2>/dev/null \
-			 | sed 's/^v//' || true)
-	if ! [[ $sfpi_version ]]; then
-	    sfpi_version=0
-	fi
+                          --exclude '*-*' 2>/dev/null); then
+        # legacy version numbering with a 'v' prefix.
+        sfpi_version=$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' \
+                         --exclude 'v*-*' 2>/dev/null \
+                         | sed 's/^v//' || true)
+        if ! [[ $sfpi_version ]]; then
+            sfpi_version=0
+        fi
     fi
     tagged_head=true
     if echo "$sfpi_version" | grep -qe '-[0-9]\+-g[0-9a-f]\+$'; then
-	tagged_head=false
+        tagged_head=false
     fi
     head=$(git rev-parse --symbolic-full-name HEAD)
     branch=
     if [[ $head = "HEAD" ]]; then
-	# detached head
-	if ! $tagged_head; then
-	    # Not tagged, figure out a branch name to add
-	    origin=
-	    refs=$(git show -s --pretty=%D HEAD 2>/dev/null \
-		       | sed -e 's/^HEAD -> //' -e 's/ //g' -e 's/,/ /g' \
-		    || true)
-	    for ref in $refs
-	    do
-		case $ref in
-		    # shouldn't happen
-		    tag:*) ;;
-		    HEAD) ;;
-		    origin/*) origin=${ref#origin/} ;;
-		    *) branch=$ref ;;
-		esac
-	    done
-	    if [[ -z $branch ]]; then
-		branch="$origin"
-	    fi
-	fi
+        # detached head
+        if ! $tagged_head; then
+            # Not tagged, figure out a branch name to add
+            origin=
+            refs=$(git show -s --pretty=%D HEAD 2>/dev/null \
+                       | sed -e 's/^HEAD -> //' -e 's/ //g' -e 's/,/ /g' \
+                    || true)
+            for ref in $refs
+            do
+                case $ref in
+                    # shouldn't happen
+                    tag:*) ;;
+                    HEAD) ;;
+                    origin/*) origin=${ref#origin/} ;;
+                    *) branch=$ref ;;
+                esac
+            done
+            if [[ -z $branch ]]; then
+                branch="$origin"
+            fi
+        fi
     elif ! $tagged_head || [[ $head != refs/heads/main ]]; then
-	# not tagged or not main, use branch name
-	branch=${head#refs/heads/}
+        # not tagged or not main, use branch name
+        branch=${head#refs/heads/}
     fi
 
     if [[ -n "$branch" ]]; then
-	# just use the final component of a branch name
-	sfpi_version="${sfpi_version%-*-g*}-${branch##*/}"
+        # just use the final component of a branch name
+        sfpi_version="${sfpi_version%-*-g*}-${branch##*/}"
     fi
 
     url=$(git config --get remote.origin.url \
-	      | sed -e 's/[^:]*://' -e 's+//[^/]*/++' \
-		    -e 's+/[^/]*\(\.git\)\?$++')
+              | sed -e 's/[^:]*://' -e 's+//[^/]*/++' \
+                    -e 's+/[^/]*\(\.git\)\?$++')
     if [[ $url != 'tenstorrent' ]]; then
-	sfpi_version="$url-$sfpi_version"
+        sfpi_version="$url-$sfpi_version"
     fi
 fi
 echo "INFO: Version: $sfpi_version"
@@ -123,22 +123,22 @@ echo "INFO: Version: $sfpi_version"
 if [[ -n $sfpi_base ]]; then
     sfpi_base=${sfpi_version%%-*}
     if [[ $sfpi_version = $sfpi_base ]]; then
-	sfpi_base=
+        sfpi_base=
     fi
 fi
 
 # URL of release $1's tarball for this machine
 release_url () {
     sed -e "/^sfpi_base=/s/=.*/='$1'/" $BUILD/version \
-	| $BIN/sfpi-info.sh BASE \
-	| (eval "$(cat)"; echo "$sfpi_url/$sfpi_filename.txz")
+        | $BIN/sfpi-info.sh BASE \
+        | (eval "$(cat)"; echo "$sfpi_url/$sfpi_filename.txz")
 }
 
 # Generate $BUILD/sfpi/README.md, noting $1 about how it was built
 write_readme () {
     head -n 3 <README.md >$BUILD/sfpi/README.md
     if [[ -n $1 ]]; then
-	echo "**$1**" >>$BUILD/sfpi/README.md
+        echo "**$1**" >>$BUILD/sfpi/README.md
     fi
     cat $BUILD/hashes.pre >>$BUILD/sfpi/README.md
     echo >>$BUILD/sfpi/README.md
@@ -149,23 +149,23 @@ write_readme () {
 configure_build () {
     local ident_options=()
     if $tt_built; then
-	# Building at tenstorrent, I guess we're on the hook for it :)
-	ident_options=(--with-bugurl='https://github.com/tenstorrent/sfpi'
-		       --with-pkgversion="tenstorrent/sfpi:$sfpi_version${sfpi_build:+[}$sfpi_build${sfpi_build:+]}")
+        # Building at tenstorrent, I guess we're on the hook for it :)
+        ident_options=(--with-bugurl='https://github.com/tenstorrent/sfpi'
+                       --with-pkgversion="tenstorrent/sfpi:$sfpi_version${sfpi_build:+[}$sfpi_build${sfpi_build:+]}")
     else
-	ident_options=(--with-bugurl='unsupported'
-		       --with-pkgversion="tenstorrent/sfpi-DIY:$sfpi_version${sfpi_build:+[}$sfpi_build${sfpi_build:+]}")
+        ident_options=(--with-bugurl='unsupported'
+                       --with-pkgversion="tenstorrent/sfpi-DIY:$sfpi_version${sfpi_build:+[}$sfpi_build${sfpi_build:+]}")
     fi
     (srcdir=$(pwd)
      cd $BUILD
      set -x
      $srcdir/configure --srcdir=$srcdir \
-		       --prefix="$(pwd)/sfpi" "${ident_options[@]}" \
-		       --with-mfc=tt \
-		       --enable-gcc-checking="$gcc_checking" \
-		       --without-system-zlib --without-zstd \
-		       --enable-multilib \
-		       --with-arch=rv32i --with-abi=ilp32 $enable_gdb "$@")
+                       --prefix="$(pwd)/sfpi" "${ident_options[@]}" \
+                       --with-mfc=tt \
+                       --enable-gcc-checking="$gcc_checking" \
+                       --without-system-zlib --without-zstd \
+                       --enable-multilib \
+                       --with-arch=rv32i --with-abi=ilp32 $enable_gdb "$@")
 }
 
 # Mark the build steps whose results are already in $BUILD/sfpi (from
@@ -175,15 +175,15 @@ stamp_prebuilt () {
     (set -x; make -C $BUILD stamps/check-write-permission)
     for file in $(sed -e '/^stamps\/[^c].*-newlib.*:/{s/: .*$//;p}' -e d $BUILD/Makefile)
     do
-	if [[ -f $file ]] ; then
-	    :
-	elif $binutils && [[ $file =~ -binutils- ]]; then
-	    (set -x; make -C $BUILD -j$NCPUS $small_build $file)
-	elif ! [[ $file =~ -stage2$ ]]; then
-	    mkdir -p $BUILD/$(dirname $file)
-	    echo Inremental $file
-	    echo Incremental >$BUILD/$file
-	fi
+        if [[ -f $file ]] ; then
+            :
+        elif $binutils && [[ $file =~ -binutils- ]]; then
+            (set -x; make -C $BUILD -j$NCPUS $small_build $file)
+        elif ! [[ $file =~ -stage2$ ]]; then
+            mkdir -p $BUILD/$(dirname $file)
+            echo Inremental $file
+            echo Incremental >$BUILD/$file
+        fi
     done
 }
 
@@ -191,8 +191,8 @@ if ! [[ -d $BUILD ]]; then
     mkdir -p $BUILD/sfpi
     sfpi_repo=$(git config --get remote.origin.url)
     if [[ $sfpi_repo =~ ^git@ ]]; then
-	sfpi_repo=${sfpi_repo/://}
-	sfpi_repo=${sfpi_repo/git@/https://}
+        sfpi_repo=${sfpi_repo/://}
+        sfpi_repo=${sfpi_repo/git@/https://}
     fi
     cat <<EOF >$BUILD/version
 sfpi_repo='${sfpi_repo%.git}'
@@ -202,16 +202,16 @@ sfpi_build='$sfpi_build'
 sfpi_hashtype=sha256
 EOF
     if [[ -n $sfpi_base ]]; then
-	url=$(release_url $sfpi_base)
-	if wget -P $BUILD "$url"; then
-	    tar xJf $BUILD/${url##*/} -C $BUILD
-	    # Make sure we renew the sfpi headers
-	    rm -rf $BUILD/sfpi/include
-	else
-	    # No such base available
-	    sfpi_base=
-	    sed -i '/sfpi_base=/s/=.*/=/' $BUILD/version
-	fi
+        url=$(release_url $sfpi_base)
+        if wget -P $BUILD "$url"; then
+            tar xJf $BUILD/${url##*/} -C $BUILD
+            # Make sure we renew the sfpi headers
+            rm -rf $BUILD/sfpi/include
+        else
+            # No such base available
+            sfpi_base=
+            sed -i '/sfpi_base=/s/=.*/=/' $BUILD/version
+        fi
     fi
 
     # extract git hashes for here and each submodule
@@ -219,8 +219,8 @@ EOF
 
     note=
     if [[ -n $sfpi_base ]]; then
-	note="Incremental build using $sfpi_base"
-	echo $note
+        note="Incremental build using $sfpi_base"
+        echo $note
     fi
     write_readme "$note"
 fi
@@ -229,7 +229,7 @@ fi
 for env in $(printenv) ; do
     var="${env%%=*}"
     case "$var" in
-	LC_*) unset $var ;;
+        LC_*) unset $var ;;
     esac
 done
 export LC_ALL=C
@@ -238,7 +238,7 @@ export LC_ALL=C
 if ! [[ -e $BUILD/Makefile ]]; then
     configure_build
     if [[ -n $sfpi_base ]]; then
-	stamp_prebuilt
+        stamp_prebuilt
     fi
 fi
 
@@ -252,7 +252,7 @@ if $dejagnu; then
 fi
 if $sim; then
     if ! [[ -e qemu ]]; then
-	git clone --depth 64 --branch v7.2.15 https://gitlab.com/qemu-project/qemu.git
+        git clone --depth 64 --branch v7.2.15 https://gitlab.com/qemu-project/qemu.git
     fi
     (set -x; nice make -C $BUILD build-sim -j$NCPUS $small_build)
 fi
@@ -276,12 +276,12 @@ if $test_binutils; then
     mkdir -p $tests
     for sum in $(find $BUILD/build-binutils-newlib -name '*.sum')
     do
-	dst=$(basename -s .sum $sum)-${sfpi_arch}_${sfpi_dist}
-	cp ${sum%sum}log $tests/$dst.log
-	(set -x; nice $BIN/local-xfails.py --output $tests/$dst.sum --xfails xfails $sum)
-	fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-	unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-	errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+        dst=$(basename -s .sum $sum)-${sfpi_arch}_${sfpi_dist}
+        cp ${sum%sum}log $tests/$dst.log
+        (set -x; nice $BIN/local-xfails.py --output $tests/$dst.sum --xfails xfails $sum)
+        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
+        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
+        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
     done
 fi
 
@@ -292,12 +292,12 @@ if $test_gcc; then
     mkdir -p $tests
     for sum in $(find $BUILD/build-gcc-newlib-stage2 -name '*.sum')
     do
-	dst=$(basename -s .sum $sum)-${sfpi_arch}_${sfpi_dist}
-	cp ${sum%sum}log $tests/$dst.log
-	(set -x; nice $BIN/local-xfails.py --output $tests/$dst.sum --xfails xfails $sum)
-	fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-	unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-	errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+        dst=$(basename -s .sum $sum)-${sfpi_arch}_${sfpi_dist}
+        cp ${sum%sum}log $tests/$dst.log
+        (set -x; nice $BIN/local-xfails.py --output $tests/$dst.sum --xfails xfails $sum)
+        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
+        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
+        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
     done
 fi
 
@@ -307,12 +307,12 @@ if $test_tt; then
     mkdir -p $tests
     for cc in gcc g++
     do
-	dst=$cc-${sfpi_arch}_${sfpi_dist}
-	cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.sum $tests/$dst.sum
-	cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.log $tests/$dst.log
-	fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-	unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-	errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+        dst=$cc-${sfpi_arch}_${sfpi_dist}
+        cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.sum $tests/$dst.sum
+        cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.log $tests/$dst.log
+        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
+        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
+        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
     done
 fi
 
@@ -327,19 +327,19 @@ fi
 if $testing; then
     ok=true
     if [[ $errors != 0 ]]; then
-	echo "ERROR: $errors tests are borked" >&2
-	ok=false
+        echo "ERROR: $errors tests are borked" >&2
+        ok=false
     fi
     if [[ $unresolveds != 0 ]]; then
-	echo "ERROR: $unresolveds tests are unresolved" >&2
-	ok=false
+        echo "ERROR: $unresolveds tests are unresolved" >&2
+        ok=false
     fi
     if [[ $fails != 0 ]]; then
-	echo "ERROR: $fails tests failed" >&2
-	ok=false
+        echo "ERROR: $fails tests failed" >&2
+        ok=false
     fi
     if ! $ok; then
-	exit 1
+        exit 1
     fi
     echo "Tests passed. Yay!"
 fi
