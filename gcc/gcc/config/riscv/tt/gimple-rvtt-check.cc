@@ -115,13 +115,13 @@ check_int_args (bool is_early, const rvtt_insn_data *insnd, gcall *call)
 	  continue;
 	}
 
-      val = int32_t (TREE_INT_CST_LOW (op));
+      val = TREE_INT_CST_LOW (op);
 
       if (!info.is_xmod ())
 	{
 	  HOST_WIDE_INT upper = 0xf;
 	  HOST_WIDE_INT lower = 0;
-	  unsigned bias = 0;
+	  int bias = 0;
 	  if (!info.is_mod ())
 	    {
 	      unsigned bits = info.bits ();
@@ -129,7 +129,14 @@ check_int_args (bool is_early, const rvtt_insn_data *insnd, gcall *call)
 		bits = 32;
 	      upper = (1u << (bits - 1)) - 1;
 	      if (info.kind () != rvtt_insn_data::op_t::UNSIGNED)
-		lower = ~upper;
+		{
+		  // The argument type is (nearly always) unsigned, coerce it
+		  // back to signed range.  The EITHER case is always for
+		  // operands fewer than 32 bits, so we don't have to worry
+		  // about the weird 32-bit operand of EITHER signedness.
+		  val = int32_t (val);
+		  lower = ~upper;
+		}
 	      if (info.kind () != rvtt_insn_data::op_t::SIGNED)
 		upper = (upper << 1) | 1;
 	      bias = info.bias ();
@@ -248,6 +255,55 @@ check_assign (gimple_stmt_iterator &gsi, bool is_early)
   return true;
 }
 
+static void
+rewrite_ttreplay_op (gimple_stmt_iterator &gsi, rvtt_insn_data const *insnd, gcall *call)
+{
+  // Delete or rewrite ttreplay_op
+  uint32_t opcode = TREE_INT_CST_LOW (gimple_call_arg (call, 0));
+  gcall *reserve_call = nullptr;
+  if ((opcode >> 24) == 0x4)
+    {
+      if (opcode & 1)
+	error_at (gimple_nonartificial_location (call),
+		  "cannot use %qD to note replay buffer loading",
+		  insnd->decl ());
+      else
+	{
+	  auto *reserve_insnd = rvtt_get_insn_data (rvtt_insn_data::ttreplay_reserve);
+	  // op_t records the limits permitted, which is smaller
+	  // than the encoded operand width.
+	  constexpr unsigned replay_start_mask = (1 << 10) - 1;
+	  constexpr unsigned replay_length_mask = (1 << 10) - 1;
+	  unsigned start = (opcode >> reserve_insnd->ops[0].encode()) & replay_start_mask;
+	  unsigned length = (opcode >> reserve_insnd->ops[1].encode()) & replay_length_mask;
+
+	  reserve_call = gimple_build_call (reserve_insnd->decl (), reserve_insnd->num_args ());
+	  gimple_set_location (reserve_call, gimple_location (call));
+	  gimple_call_set_arg (reserve_call, 0, integer_zero_node);
+	  gimple_call_set_arg (reserve_call, reserve_insnd->imm_arg () + 0, build_int_cst (unsigned_type_node, start));
+	  gimple_call_set_arg (reserve_call, reserve_insnd->imm_arg () + 1, build_int_cst (unsigned_type_node, length));
+	  gimple_call_set_arg (reserve_call, reserve_insnd->var_arg (), integer_zero_node);
+	  gimple_call_set_arg (reserve_call, reserve_insnd->id_arg (), integer_zero_node);
+	  gsi_insert_before (&gsi, reserve_call, GSI_SAME_STMT);
+
+	  // And check it now
+	  check_int_args (true, reserve_insnd, reserve_call);
+	  check_int_args (false, reserve_insnd, reserve_call);
+	}
+    }
+
+  if (dump_file)
+    {
+      fprintf (dump_file, reserve_call ? "Replacing " : "Deleting ");
+      print_gimple_stmt (dump_file, call, 0);
+      if (reserve_call)
+	{
+	  fprintf (dump_file, "  with ");
+	  print_gimple_stmt (dump_file, reserve_call, 0);
+	}
+    }
+}
+
 static unsigned
 check_early (function *fn)
 {
@@ -261,19 +317,6 @@ check_early (function *fn)
 	  {
 	    auto *call = as_a <gcall *> (*gsi);
 	    changed |= check_int_args (true, insnd, call);
-
-	    if (riscv_tt_fix_qsr_replay > 0
-		&& (insnd->id == rvtt_insn_data::ttreplay
-		    || insnd->id == rvtt_insn_data::ttreplay_op))
-	      {
-		// Quasar erratum, cannot exec-while-loading
-		unsigned exec_arg = insnd->id == rvtt_insn_data::ttreplay
-		  ? insnd->imm_arg () + 4 : 3;
-		tree op = gimple_call_arg (call, exec_arg);
-		if (!integer_zerop (op))
-		  error_at (gimple_nonartificial_location (call),
-			    "Quasar replay instruction cannot exec-while-load");
-	      }
 
 	    for (unsigned argno = 0, limit = gimple_call_num_args (call);
 		 argno != limit; argno++)
@@ -323,7 +366,30 @@ check_late (function *fn)
 	 !gsi_end_p (gsi);)
       {
 	if (auto *insnd = rvtt_get_insn_data (*gsi))
-	  changed |= check_int_args (false, insnd, as_a <gcall *> (*gsi));
+	  {
+	    auto *call = as_a <gcall *> (*gsi);
+	    changed |= check_int_args (false, insnd, call);
+
+	    if (insnd->id == rvtt_insn_data::ttreplay_op)
+	      {
+		rewrite_ttreplay_op (gsi, insnd, call);
+
+		unlink_stmt_vdef (call);
+		gsi_remove (&gsi, true);
+		changed = true;
+		continue;
+	      }
+
+	    if (insnd->id == rvtt_insn_data::ttreplay
+		&& riscv_tt_fix_qsr_replay > 0)
+	      {
+		// Quasar erratum, cannot exec-while-loading
+		tree op = gimple_call_arg (call, insnd->imm_arg () + 4);
+		if (!integer_zerop (op))
+		  error_at (gimple_nonartificial_location (call),
+			    "Quasar replay instruction cannot exec-while-load");
+	      }
+	  }
 	else if (is_a <gassign *> (*gsi))
 	  {
 	    if (check_assign (gsi, false))

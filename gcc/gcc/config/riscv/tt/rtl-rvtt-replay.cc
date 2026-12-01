@@ -124,14 +124,14 @@ using replay_active = std::vector<replay_sequence *>;
 enum REPLAY_TYPE {REPLAY_none,
 		  REPLAY_insn = 1 << 0,
 		  REPLAY_capture = 1 << 1,
-		  REPLAY_op = 1 << 2,
+		  REPLAY_reserve = 1 << 2,
 		  REPLAY_length_unknown = 1 << 3};
 
 static REPLAY_TYPE
 is_replay_insn (replay_span &span, rtx_insn *insn)
 {
   auto code = recog_memoized (insn);
-  unsigned start_op = 1;
+  unsigned start_op = 0;
   switch (code)
     {
     default:
@@ -141,12 +141,8 @@ is_replay_insn (replay_span &span, rtx_insn *insn)
       start_op = rvtt_synth::IX_src + 1;
       [[fallthrough]];
 
-    case CODE_FOR_rvtt_ttreplay_op_int:
-    case CODE_FOR_rvtt_ttreplay_op_int_nv:
+    case CODE_FOR_rvtt_ttreplay_reserve_int:
       auto pattern = PATTERN (insn);
-
-      if (code == CODE_FOR_rvtt_ttreplay_op_int)
-	pattern = SET_SRC (pattern);
 
       span.begin = span.end = 0;
 
@@ -166,18 +162,9 @@ is_replay_insn (replay_span &span, rtx_insn *insn)
       else if (!span.end)
 	span.end = span.begin + INTVAL (len);
 
-      if (INTVAL (XVECEXP (pattern, 0, start_op + 3)))
-	{
-	  type = REPLAY_TYPE (type | REPLAY_capture);
-	  if (code != CODE_FOR_rvtt_ttreplay_int)
-	    {
-	      // We do not know where this insn is being executed, disable replay
-	      // in this function.
-	      warning_at (INSN_LOCATION (insn), 0,
-			  "%<rvtt_ttreplay_op%> used to record, inhibiting replay optimization");
-	      span.begin = 0, span.end = 65535;
-	    }
-	}
+      if (code == CODE_FOR_rvtt_ttreplay_int
+	  && INTVAL (XVECEXP (pattern, 0, start_op + 3)))
+	type = REPLAY_TYPE (type | REPLAY_capture);
 
       return type;
     }
@@ -242,7 +229,7 @@ scan_insns (std::vector<replay_info> &info, basic_block bb)
 		  // BB.
 		  break;
 
-		gcc_assert (!(type & REPLAY_op));
+		gcc_assert (!(type & REPLAY_reserve));
 		shadow = span.end - span.begin;
 	      }
 	    continue;
@@ -722,7 +709,7 @@ transform (function *cfn, unsigned buffer_size)
 	      dump_insn_slim (dump_file, insn);
 	    }
 	  
-	  if (shadow && !(type & REPLAY_op))
+	  if (shadow && !(type & REPLAY_reserve))
 	    {
 	      if (dump_file)
 		fprintf (dump_file, "User capturing or replaying during capture\n");

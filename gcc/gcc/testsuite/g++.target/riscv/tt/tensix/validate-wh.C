@@ -71,6 +71,18 @@ void fn (int i)
   __builtin_rvtt_ttreplay (nullptr,   0, 1, 0, 0, 2, 0); // { dg-error "is out of range" }
   __builtin_rvtt_ttreplay (nullptr,   0, 1, 0, 0, 0, 2); // { dg-error "is out of range" }
 
+  __builtin_rvtt_ttreplay_reserve (nullptr,  0, 1,  0, 0);
+  __builtin_rvtt_ttreplay_reserve (nullptr, 31, 32, 0, 0);
+  __builtin_rvtt_ttreplay_reserve (nullptr,  0, i, 0, 0);
+  __builtin_rvtt_ttreplay_reserve (nullptr,  0, 0, 0, 0); // { dg-error "is out of range" }
+  __builtin_rvtt_ttreplay_reserve (nullptr, 32, 1, 0, 0); // { dg-error "is out of range" }
+
+  __builtin_rvtt_ttreplay_op (4 << 24 | 1 << 4);
+  __builtin_rvtt_ttreplay_op (4 << 24 | 31 << 14 | 32 << 4);
+  __builtin_rvtt_ttreplay_op (0x8f << 24);
+  __builtin_rvtt_ttreplay_op (4 << 24); // { dg-error "is out of range" }
+  __builtin_rvtt_ttreplay_op (4 << 24 | 32 << 14 | 1 << 4); // { dg-error "is out of range" }
+
   __builtin_rvtt_sfpmov (cst, 0); // { dg-error "is invalid mod1 value" }
   __builtin_rvtt_sfpmov (cst, 1);
   __builtin_rvtt_sfpmov (cst, 2); // { dg-error "is invalid mod1 value" } 

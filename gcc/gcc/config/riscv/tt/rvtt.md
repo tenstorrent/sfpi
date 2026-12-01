@@ -106,7 +106,7 @@
 
   UNSPECV_TTINSN
   UNSPECV_TTREPLAY
-  UNSPECV_TTREPLAY_OP
+  UNSPECV_TTREPLAY_RESERVE
   UNSPECV_TTINCRWC
 ])
 
@@ -2985,78 +2985,38 @@
   }
   [(set_attr "type" "tensix")])
 
+;; operand checking will have deleted or transformed this into rvtt_replay_reserve
 (define_expand "rvtt_ttreplay_op"
-  [(set (match_operand:SI    0 "register_operand")
-     (unspec_volatile:SI [
-       (match_operand:SI    1 "reg_or_const_int_operand")
-       (match_operand:SI    2 "reg_or_const_int_operand")
-       (match_operand:SI    3 "reg_or_const_int_operand")
-       (match_operand:SI    4 "const_int_operand")
-       (match_operand:SI    5 "const_int_operand")
-       ] UNSPECV_TTREPLAY_OP))]
-  "TARGET_XTT_TENSIX_WH_BH"
-{
-  rtx start_length[] = {operands[2], operands[3]};
-  rvtt_emit_replay_op_int (operands[0], operands[1], start_length,
-    operands[4], operands[5], CONST0_RTX (SImode), CONST0_RTX (SImode));
-  DONE;
-})
-
-(define_expand "rvtt_ttreplay_op_qsr"
-  [(set (match_operand:SI    0 "register_operand")
-     (unspec_volatile:SI [
-       (match_operand:SI    1 "reg_or_const_int_operand")
-       (match_operand:SI    2 "reg_or_const_int_operand")
-       (match_operand:SI    3 "reg_or_const_int_operand")
-       (match_operand:SI    4 "const_int_operand")
-       (match_operand:SI    5 "const_int_operand")
-       (match_operand:SI    6 "const_int_operand")
-       (match_operand:SI    7 "const_int_operand")
-       ] UNSPECV_TTREPLAY_OP))]
-  "TARGET_XTT_TENSIX_QSR"
-{
-  rtx start_length[] = {operands[2], operands[3]};
-  rvtt_emit_replay_op_int (operands[0], operands[1], start_length,
-    operands[4], operands[5], operands[6], operands[7]);
-  DONE;
-})
-
-(define_insn "rvtt_ttreplay_op_int"
-  [(set (match_operand:SI    0 "register_operand" "=r")
-     (unspec_volatile:SI [
-       (match_operand:SI    1 "reg_or_const_int_operand" "0")
-       (match_operand:SI    2 "const_int_or_noval_operand" "nxn") ;; start
-       (match_operand:SI    3 "const_int_or_noval_operand" "nxn") ;; length
-       (match_operand:SI    4 "const_int_operand" "n") ;; exec-while-load
-       (match_operand:SI    5 "const_int_operand" "n") ;; load
-       (match_operand:SI    6 "const_int_operand" "n") ;; last
-       (match_operand:SI    7 "const_int_operand" "n") ;; set-mutex
-       ] UNSPECV_TTREPLAY_OP))]
-  "TARGET_XTT_TENSIX"
-  {
-    return TARGET_XTT_TENSIX_QSR
-      ? "# REPLAY_OP %2, %3, %6, %7, %4, %5  # %1"
-      : "# REPLAY_OP %2, %3, %4, %5  # %1";
-  }
-  [(set_attr "type" "tensix")
-   (set_attr "length" "0")])
-
-(define_insn "rvtt_ttreplay_op_int_nv"
   [(unspec_volatile:SI [
-     (match_operand:SI    0 "const_int_operand" "J")
-     (match_operand:SI    1 "const_int_or_noval_operand" "nxn") ;; start
-     (match_operand:SI    2 "const_int_or_noval_operand" "nxn") ;; length
-     (match_operand:SI    3 "const_int_operand" "n") ;; exec-while-load
-     (match_operand:SI    4 "const_int_operand" "n") ;; load
-     (match_operand:SI    5 "const_int_operand" "n") ;; last
-     (match_operand:SI    6 "const_int_operand" "n") ;; set-mutex
-     ] UNSPECV_TTREPLAY_OP)]
+     (match_operand:SI    0 "const_int_operand")
+     ] 0)]
   "TARGET_XTT_TENSIX"
-  {
-    return TARGET_XTT_TENSIX_QSR
-      ? "# REPLAY_OP %1, %2, %5, %6, %3, %4"
-      : "# REPLAY_OP %1, %2, %3, %4";
-  }
+  "FAIL;")
+
+;; This is a phoney imm builtin, so there are some fields we never care about
+(define_expand "rvtt_ttreplay_reserve"
+  [(unspec_volatile:VOID [
+     (match_operand:SI    0 "reg_or_0_operand")         ;; mem (unused)
+     (match_operand:SI    1 "reg_or_const_int_operand") ;; start
+     (match_operand:SI    2 "reg_or_const_int_operand") ;; length
+     (match_operand:SI    3 "reg_or_0_operand")         ;; var (unused)
+     (match_operand:SI    4 "const_int_operand")        ;; id (unused)
+     ] UNSPECV_TTREPLAY_RESERVE)]
+  "TARGET_XTT_TENSIX"
+{
+  emit_insn (gen_rvtt_ttreplay_reserve_int
+    (REG_P (operands[1]) ? rvtt_gen_rtx_noval (SImode) : operands[1],
+     REG_P (operands[2]) ? rvtt_gen_rtx_noval (SImode) : operands[2]));
+  DONE;
+})
+
+(define_insn "rvtt_ttreplay_reserve_int"
+  [(unspec_volatile:VOID [
+     (match_operand:SI    0 "const_int_or_noval_operand" "nxn") ;; start
+     (match_operand:SI    1 "const_int_or_noval_operand" "nxn") ;; length
+     ] UNSPECV_TTREPLAY_RESERVE)]
+  "TARGET_XTT_TENSIX"
+  "# REPLAY_RESERVE %0, %1"
   [(set_attr "type" "tensix")
    (set_attr "length" "0")])
 

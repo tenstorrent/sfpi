@@ -575,28 +575,6 @@ rvtt_emit_replay_int (rtx ptr, rtx val, rtx synth, rtx (&start_length)[2],
 }
 
 void
-rvtt_emit_replay_op_int (rtx dst, rtx src, rtx (&start_length)[2],
-			 rtx exec, rtx load, rtx last, rtx mutex)
-{
-  for (unsigned ix = 2; ix--;)
-    if (REG_P (start_length[ix]))
-      start_length[ix] = rvtt_gen_rtx_noval (SImode);
-
-  if (src == CONST0_RTX (SImode))
-    {
-      // There is no use of the opcode value itself, (a valid opcode can never be zero)
-      emit_move_insn (dst, src); // RTL DCE should elide this
-      emit_insn (gen_rvtt_ttreplay_op_int_nv
-		 (src, start_length[0], start_length[1],
-		  exec, load, last, mutex));
-    }
-  else
-    emit_insn (gen_rvtt_ttreplay_op_int
-	       (dst, src, start_length[0], start_length[1],
-		exec, load, last, mutex));
-}
-
-void
 rvtt_substitute_value (tree orig, tree replacement)
 {
   if (!orig)
