@@ -29,6 +29,7 @@ constexpr inline volatile unsigned long *[[gnu::rvtt_reg_ptr]] __instrn_buffer =
 enum ExecBool : bool {NoExec, Exec};
 
 template<ExecBool E = NoExec>
+[[deprecated ("lltt::record is deprecated use TT_REPLAY or TTI_REPLAY")]]
 [[gnu::always_inline]] inline void
 record(unsigned start, unsigned length
 #if __riscv_xtttensixqsr
@@ -42,6 +43,7 @@ record(unsigned start, unsigned length
                             );
 }
 
+[[deprecated ("lltt::replay is deprecated use TT_REPLAY or TTI_REPLAY")]]
 [[gnu::always_inline]] inline void
 replay(unsigned start, unsigned length
 #if __riscv_xtttensixqsr
@@ -55,13 +57,13 @@ replay(unsigned start, unsigned length
                             );
 }
 
+[[deprecated ("lltt::replay_insn is deprecated use TT_OP_REPLAY")]]
 [[gnu::always_inline]] constexpr std::uint32_t
 replay_insn(unsigned start, unsigned length
 #if __riscv_xtttensixqsr
             , bool last = false, bool mutex = false
 #endif
             ) {  
-  // Perhaps another builtin?
   return (0x04 << 24) | (start << 14) | (length << 4)
 #if __riscv_xtttensixqsr
       | (last << 3) | (mutex << 2)
