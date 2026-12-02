@@ -143,11 +143,11 @@ find_next_insn (std::vector<basic_block> &visited, basic_block bb, int regno,
 
       if (is_dependent)
 	if (unsigned mask =
-	    TARGET_XTT_TENSIX_BH ? XTT_DYNAMIC_BUG_BH :
-	    TARGET_XTT_TENSIX_QSR ? XTT_DYNAMIC_BUG_QSR :
+	    TARGET_XTT_TENSIX_BH ? XTT_NOP_IF_AFTER_MAD_BH :
+	    TARGET_XTT_TENSIX_QSR ? XTT_NOP_IF_AFTER_MAD_QSR :
 	    0)
 	  // BH & QSR has scoreboarding, but with bugs
-	  if (!(mask & get_attr_xtt_dynamic_bug (probe_insn)))
+	  if (!(mask & get_attr_xtt_nop_if_after (probe_insn)))
 	    is_dependent = false;
 
       if (!is_dependent && !get_attr_length (probe_insn))
@@ -299,8 +299,8 @@ transform (function *fn)
 	  if (get_attr_type (insn) != TYPE_TENSIX)
 	    continue;
 
-	  enum xtt_delay delay = get_attr_xtt_delay (insn);
-	  if (delay == XTT_DELAY_NONE)
+	  enum xtt_nop_class nop_class = get_attr_xtt_nop_class (insn);
+	  if (nop_class == XTT_NOP_CLASS_NONE)
 	    {
 	      if (INSN_CODE (insn) == CODE_FOR_rvtt_sfpload_lv_int
 		  && TARGET_XTT_TENSIX_QSR)
@@ -323,7 +323,7 @@ transform (function *fn)
 
 	  visited.reserve (n_basic_blocks_for_fn (fn));
 	  bool insert = false;
-	  if (delay == XTT_DELAY_STATIC)
+	  if (nop_class == XTT_NOP_CLASS_SHFT2)
 	    {
 	      insert = find_next_insn (visited, bb, 0, insn);
 	      for (auto *bb : visited)
@@ -332,7 +332,7 @@ transform (function *fn)
 	    }
 	  else
 	    {
-	      gcc_assert (delay == XTT_DELAY_DYNAMIC);
+	      gcc_assert (nop_class == XTT_NOP_CLASS_MAD);
 	      auto find_next = [] (auto self, std::vector<basic_block> &visited, basic_block bb,
 				   rtx_insn *insn, rtx rtl) -> bool
 	      {
@@ -386,7 +386,7 @@ transform (function *fn)
 	    {
 	      fprintf (dump_file, "%snserting %s nop after ",
 		       insert ? "I" : "Not i",
-		       delay == XTT_DELAY_STATIC ? "static" : "dynamic");
+		       nop_class == XTT_NOP_CLASS_SHFT2 ? "shft2" : "mad");
 	      dump_insn_slim (dump_file, insn);
 	      fprintf (dump_file, "\n");
 	    }
