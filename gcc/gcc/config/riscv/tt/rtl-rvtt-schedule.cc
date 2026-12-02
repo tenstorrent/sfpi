@@ -38,11 +38,12 @@ along with GCC; see the file COPYING3.  If not see
 /* Walk the BB graph from PROBE_INSN until we meet a TENSIX insn.  NOP_CLASS
    is the class of the insn asking.  For XTT_NOP_CLASS_SHFT2, return true if
    the TENSIX insn is not a NOP (REGNO is unused).  For XTT_NOP_CLASS_MAD,
-   return true if the TENSIX insn is dependent on REGNO.  Return false in all
-   other cases.  If we meet the end of a block, recurse into successor blocks
-   and return the first true we get.  Populate VISITED with the BB's we
-   marked. Takes advantage of no multi-register values, no return values and
-   no clobbers of TENSIX registers. */
+   return true if the TENSIX insn is dependent on REGNO.  For
+   XTT_NOP_CLASS_SWAP, return true if the TENSIX insn has swap_wh.  Return
+   false in all other cases.  If we meet the end of a block, recurse into
+   successor blocks and return the first true we get.  Populate VISITED with
+   the BB's we marked. Takes advantage of no multi-register values, no return
+   values and no clobbers of TENSIX registers. */
 
 static bool
 find_next_insn (std::vector<basic_block> &visited, basic_block bb,
@@ -90,6 +91,25 @@ find_next_insn (std::vector<basic_block> &visited, basic_block bb,
       if (INSN_CODE (probe_insn) == CODE_FOR_rvtt_ttinsn_int)
 	continue;
 #endif
+
+      if (nop_class == XTT_NOP_CLASS_SWAP)
+	{
+	  if (!get_attr_length (probe_insn)
+	      || INSN_CODE (probe_insn) == CODE_FOR_rvtt_sfpassign
+	      || (GET_CODE (pattern) == SET
+		  && GET_CODE (SET_SRC (pattern)) == UNSPEC_VOLATILE
+		  && XINT (SET_SRC (pattern), 1) == UNSPECV_SFPASSIGN))
+	    continue;
+	  bool is_follower
+	    = get_attr_xtt_nop_if_after (probe_insn) & XTT_NOP_IF_AFTER_SWAP_WH;
+	  if (dump_file)
+	    {
+	      fprintf (dump_file, "Found %sfollower insn ",
+		       is_follower ? "" : "non-");
+	      dump_insn_slim (dump_file, probe_insn);
+	    }
+	  return is_follower;
+	}
 
       if (nop_class == XTT_NOP_CLASS_SHFT2)
 	{
@@ -333,6 +353,16 @@ transform (function *fn)
 		bb->flags &= ~BB_VISITED;
 	      visited.clear ();
 	    }
+	  else if (nop_class == XTT_NOP_CLASS_SWAP)
+	    {
+	      if (!TARGET_XTT_TENSIX_WH)
+		continue;
+	      insert = find_next_insn (visited, bb, XTT_NOP_CLASS_SWAP, 0,
+				       insn);
+	      for (auto *bb : visited)
+		bb->flags &= ~BB_VISITED;
+	      visited.clear ();
+	    }
 	  else
 	    {
 	      gcc_assert (nop_class == XTT_NOP_CLASS_MAD);
@@ -390,7 +420,8 @@ transform (function *fn)
 	    {
 	      fprintf (dump_file, "%snserting %s nop after ",
 		       insert ? "I" : "Not i",
-		       nop_class == XTT_NOP_CLASS_SHFT2 ? "shft2" : "mad");
+		       nop_class == XTT_NOP_CLASS_SHFT2 ? "shft2"
+		       : nop_class == XTT_NOP_CLASS_SWAP ? "swap" : "mad");
 	      dump_insn_slim (dump_file, insn);
 	      fprintf (dump_file, "\n");
 	    }
