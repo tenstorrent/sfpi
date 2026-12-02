@@ -35,16 +35,18 @@ along with GCC; see the file COPYING3.  If not see
 #include "rvtt.h"
 #include "tm-preds.h"
 
-/* Walk the BB graph from PROBE_INSN until we meet a TENSIX insn. Return true
-   if REGNO != 0 and the TENSIX insn is dependent.  Return true if REGNO == 0
-   and the TENSIX insn is not a NOP. Return false in all other cases. If we
-   meet the end of a block, recurse into successor blocks and return the first
-   true we get.  Populate VISITED with the BB's we marked. Takes advantage of
-   no multi-register values, no return values and no clobbers of TENSIX
-   registers. */
+/* Walk the BB graph from PROBE_INSN until we meet a TENSIX insn.  NOP_CLASS
+   is the class of the insn asking.  For XTT_NOP_CLASS_SHFT2, return true if
+   the TENSIX insn is not a NOP (REGNO is unused).  For XTT_NOP_CLASS_MAD,
+   return true if the TENSIX insn is dependent on REGNO.  Return false in all
+   other cases.  If we meet the end of a block, recurse into successor blocks
+   and return the first true we get.  Populate VISITED with the BB's we
+   marked. Takes advantage of no multi-register values, no return values and
+   no clobbers of TENSIX registers. */
 
 static bool
-find_next_insn (std::vector<basic_block> &visited, basic_block bb, int regno,
+find_next_insn (std::vector<basic_block> &visited, basic_block bb,
+		enum xtt_nop_class nop_class, unsigned regno,
 		rtx_insn *probe_insn, bool first = true)
 {
   if (bb->flags & BB_VISITED)
@@ -89,7 +91,7 @@ find_next_insn (std::vector<basic_block> &visited, basic_block bb, int regno,
 	continue;
 #endif
 
-      if (!regno)
+      if (nop_class == XTT_NOP_CLASS_SHFT2)
 	{
 	  bool is_nop = recog_memoized (probe_insn) == CODE_FOR_rvtt_sfpnop;
 	  if (dump_file)
@@ -166,7 +168,8 @@ find_next_insn (std::vector<basic_block> &visited, basic_block bb, int regno,
   edge_iterator ei;
   edge e;
   FOR_EACH_EDGE (e, ei, bb->succs)
-    if (find_next_insn (visited, e->dest, regno, BB_HEAD (e->dest), false))
+    if (find_next_insn (visited, e->dest, nop_class, regno, BB_HEAD (e->dest),
+			false))
       return true;
 
   return false;
@@ -325,7 +328,7 @@ transform (function *fn)
 	  bool insert = false;
 	  if (nop_class == XTT_NOP_CLASS_SHFT2)
 	    {
-	      insert = find_next_insn (visited, bb, 0, insn);
+	      insert = find_next_insn (visited, bb, XTT_NOP_CLASS_SHFT2, 0, insn);
 	      for (auto *bb : visited)
 		bb->flags &= ~BB_VISITED;
 	      visited.clear ();
@@ -349,7 +352,8 @@ transform (function *fn)
 			  {
 			    // Writing to a constant reg falls on the floor
 			    bool insert = regno < SFPU_REG_FIRST + SFPU_CREG_IDX_LWM
-			      && find_next_insn (visited, bb, regno, insn);
+			      && find_next_insn (visited, bb, XTT_NOP_CLASS_MAD, regno,
+						 insn);
 
 			    for (auto *bb : visited)
 			      bb->flags &= ~BB_VISITED;
