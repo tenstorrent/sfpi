@@ -30,6 +30,13 @@ on:
         required: false
         type: boolean
         default: true
+      native:
+        description: >
+          Artifact holding the native toolchain to build an 'arch'-hosted
+          one from, on x86_64 (a Canadian cross). Empty for a native build.
+        required: false
+        type: string
+        default: ''
 
 env:
   SUDO: ${{inputs.box == 'none' && 'sudo' || ''}}
@@ -60,6 +67,9 @@ jobs:
           eval $(./scripts/sfpi-info.sh DIST </dev/null)
           case $sfpi_dist in
             debian)
+              if [[ -n '${{inputs.native}}' ]]; then
+                pkgs+=" gcc-${{inputs.arch}}-linux-gnu g++-${{inputs.arch}}-linux-gnu"
+              fi
               $SUDO apt-get update
               $SUDO apt-get -y install $pkgs
               $SUDO apt-get -y install libexpat1-dev libgmp-dev libmpc-dev libmpfr-dev gcc g++
@@ -74,16 +84,31 @@ jobs:
           esac
       - name: Install FPM
         run: $SUDO gem install fpm
+      - name: Download native toolchain
+        if: ${{inputs.native != ''}}
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{inputs.native}}
+          path: native
       - name: Build Toolchain
         run: >
           scripts/build.sh --gdb --tt-built --small
+          ${{inputs.native != '' && format('--cross-arch={0} --dir=build --native=native', inputs.arch) || null}}
           ${{inputs.full && '--full' || null}}
           ${{!inputs.checking && '--checking=release' || null}}
           ${{inputs.build_id != '' && format('--build-id={0}', inputs.build_id) || null}}
       - name: Build Test harness
+        if: ${{inputs.native == ''}}
         run: scripts/build.sh --dejagnu --small
       - name: Run Tests
+        if: ${{inputs.native == ''}}
         run: scripts/build.sh --test-tt ${{inputs.full && '--test-binutils' || null}}
+      - name: Compare with native
+        if: ${{inputs.native != ''}}
+        run: |
+          # The new toolchain runs under qemu
+          $SUDO apt-get -y install qemu-user-static
+          scripts/cross-test.sh --dir=build
       - name: Package toolchain
         run: scripts/release.sh --ci --tt-built ${{!inputs.txz && '--no-txz' || null}}
       - name: Upload artifacts
@@ -101,7 +126,7 @@ jobs:
         name: Record config
         shell: bash
         run: |
-          eval $(./scripts/sfpi-info.sh DIST <build/version)
+          eval $(cat build/version $(ls build/cross 2>/dev/null) | ./scripts/sfpi-info.sh DIST)
           config="$sfpi_version"
           if [[ -n ${{inputs.build_id}} ]]; then
             config+=" [${{inputs.build_id}}]"
