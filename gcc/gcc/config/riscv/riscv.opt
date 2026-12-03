@@ -238,29 +238,50 @@ Mask(VECTOR_ELEN_FP_16) Var(riscv_vector_elen_flags)
 
 Mask(VECTOR_ELEN_BF_16) Var(riscv_vector_elen_flags)
 
-mtt-fix-qsrreplay
-Target Var(riscv_tt_fix_qsr_replay) Init(-1)
-Emit code to address Quasar replay erratum
+mtt-fix-replay
+Target Var(riscv_tt_fix_replay) Init(-1)
+Emit code to address replay erratum (Quasar)
 
-mtt-fix-qsrrocc
-Target Var(riscv_tt_fix_qsr_rocc) Init(-1)
-Emit code to address Quasar rocc errata
+mtt-fix-rocc
+Target Var(riscv_tt_fix_rocc) Init(-1)
+Emit code to address rocc errata (Quasar)
 
-mtt-fix-whfence
-Target Var(riscv_tt_fix_wh_fence) Init(-1)
-Emit code to address Wormhole's inoperative fence instruction
+mtt-fix-fence
+Target Var(riscv_tt_fix_fence) Init(-1)
+Emit code to address inoperative fence instruction (Wormhole)
 
-mtt-fix-whbhebreak
-Target Var(riscv_tt_fix_whbh_ebreak) Init(-1)
-Emit code to address Wormhole/Blackhole ebreak erratum
+mtt-fix-ebreak
+Target Var(riscv_tt_fix_ebreak) Init(-1)
+Emit code to address ebreak erratum (Wormhole/Blackhole)
 
 mtt-fix-mret
 Target Var(riscv_tt_fix_mret) Init(-1)
 Workaround mret erratum on applicable cores
 
+mtt-fix-raw
+Target Var(riscv_tt_fix_raw) Init(-1)
+Emit code to address RAW hazard (Wormhole)
+
+; Backwards-compatible aliases for the former CPU-specific names.
+mtt-fix-qsrreplay
+Target Alias(mtt-fix-replay)
+Alias of -mtt-fix-replay
+
+mtt-fix-qsrrocc
+Target Alias(mtt-fix-rocc)
+Alias of -mtt-fix-rocc
+
+mtt-fix-whfence
+Target Alias(mtt-fix-fence)
+Alias of -mtt-fix-fence
+
+mtt-fix-whbhebreak
+Target Alias(mtt-fix-ebreak)
+Alias of -mtt-fix-ebreak
+
 mtt-fix-whraw
-Target Var(riscv_tt_fix_wh_raw) Init(-1)
-Emit code to address Wormhole RAW hazard
+Target Alias(mtt-fix-raw)
+Alias of -mtt-fix-raw
 
 mtt-optimize-extend
 Target Var(riscv_tt_opt_extend) Init(-1)

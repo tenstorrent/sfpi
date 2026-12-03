@@ -262,7 +262,7 @@ check_early (function *fn)
 	    auto *call = as_a <gcall *> (*gsi);
 	    changed |= check_int_args (true, insnd, call);
 
-	    if (riscv_tt_fix_qsr_replay > 0 && insnd->id == rvtt_insn_data::ttreplay)
+	    if (riscv_tt_fix_replay > 0 && insnd->id == rvtt_insn_data::ttreplay)
 	      {
 		// Quasar erratum, cannot exec-while-loading
 		tree op = gimple_call_arg (call, insnd->imm_arg () + 4);

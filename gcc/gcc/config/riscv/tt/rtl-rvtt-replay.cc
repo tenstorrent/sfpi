@@ -491,7 +491,7 @@ static unsigned
 replay_saving (unsigned num_copies, unsigned seq_length)
 {
   unsigned saving = (num_copies - 1) * (seq_length - 1) - 1;
-  if (riscv_tt_fix_qsr_replay > 0)
+  if (riscv_tt_fix_replay > 0)
     // Quasar exec-while-load doesn't work, so we need an extra replay
     saving--;
   return saving;
@@ -523,7 +523,7 @@ static unsigned
 replace_sequence (replay_sequence &seq, replay_block &block, unsigned replay_start)
 {
   unsigned length = seq.length;
-  bool not_quasar_fix = !(riscv_tt_fix_qsr_replay > 0);
+  bool not_quasar_fix = !(riscv_tt_fix_replay > 0);
   
   if (dump_file)
     {
