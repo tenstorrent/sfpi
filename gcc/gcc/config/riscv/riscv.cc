@@ -12433,6 +12433,18 @@ riscv_convert_vector_chunks (struct gcc_options *opts)
 void
 riscv_override_options_internal (struct gcc_options *opts)
 {
+  if (riscv_tt_fixes == 0)
+    {
+      // -mno-tt-fixes disables every TT erratum workaround that was not
+      // explicitly requested.
+      static int *const fixes[] = {&riscv_tt_fix_replay, &riscv_tt_fix_rocc,
+			    &riscv_tt_fix_fence, &riscv_tt_fix_ebreak,
+			    &riscv_tt_fix_mret, &riscv_tt_fix_raw};
+      for (int *fix : fixes)
+	if (*fix < 0)
+	  *fix = 0;
+    }
+
   if (auto cpu = opts->x_riscv_cpu_string)
     {
       // TT cpu implications

@@ -238,6 +238,10 @@ Mask(VECTOR_ELEN_FP_16) Var(riscv_vector_elen_flags)
 
 Mask(VECTOR_ELEN_BF_16) Var(riscv_vector_elen_flags)
 
+mtt-fixes
+Target Var(riscv_tt_fixes) Init(-1)
+Enable TT erratum workarounds; -mno-tt-fixes disables all of them unless individually requested.
+
 mtt-fix-replay
 Target Var(riscv_tt_fix_replay) Init(-1)
 Emit code to address replay erratum (Quasar)
@@ -265,23 +269,23 @@ Emit code to address RAW hazard (Wormhole)
 ; Backwards-compatible aliases for the former CPU-specific names.
 mtt-fix-qsrreplay
 Target Alias(mtt-fix-replay)
-Alias of -mtt-fix-replay
+Deprecated in favor of -mtt-fix-replay
 
 mtt-fix-qsrrocc
 Target Alias(mtt-fix-rocc)
-Alias of -mtt-fix-rocc
+Deprecated in favor of -mtt-fix-rocc
 
 mtt-fix-whfence
 Target Alias(mtt-fix-fence)
-Alias of -mtt-fix-fence
+Deprecated in favor of -mtt-fix-fence
 
 mtt-fix-whbhebreak
 Target Alias(mtt-fix-ebreak)
-Alias of -mtt-fix-ebreak
+Deprecated in favor of -mtt-fix-ebreak
 
 mtt-fix-whraw
 Target Alias(mtt-fix-raw)
-Alias of -mtt-fix-raw
+Deprecated in favor of -mtt-fix-raw
 
 mtt-optimize-extend
 Target Var(riscv_tt_opt_extend) Init(-1)
