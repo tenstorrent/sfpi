@@ -109,21 +109,37 @@
   UNSPECV_TTINCRWC
 ])
 
-(define_enum "xtt_delay" [
+;; Rules for an SFPNOP after an insn; xtt_nop_class is set on the insn that
+;; starts a rule.
+;;   none   No rule starts at this insn.
+;;   shft2  An SFPNOP is needed if the next Tensix insn is anything other
+;;          than an SFPNOP.
+;;   mad    An SFPNOP is needed if the next Tensix insn reads a
+;;          register this insn writes.
+;;   swap   WH only. An SFPNOP is needed if the next Tensix insn has swap_wh.
+(define_enum "xtt_nop_class" [
   none
-  static
-  dynamic
+  shft2
+  mad
+  swap
 ])
-(define_enum_attr "xtt_delay" "xtt_delay"
+(define_enum_attr "xtt_nop_class" "xtt_nop_class"
   (const_string "none"))
-;; BH & QSR eratta covers problems with detecting dependent insns in dynamic delay slots
-;; this is a bit mask BH:bit0, QSR:bit1
-(define_enum "xtt_dynamic_bug" [
+;; xtt_nop_if_after is a bit mask on the insn that comes next. The mad bits are
+;; BH and QSR only, on WH every reader of a mad result needs the SFPNOP.
+;;   none     Requires no SFPNOP between a mad insn and this insn.
+;;   mad_bh   Requires an SFPNOP after a mad insn that writes a register this
+;;            insn reads, on Blackhole.
+;;   mad_qsr  Requires an SFPNOP after a mad insn that writes a register this
+;;            insn reads, on Quasar.
+;;   swap_wh  Requires an SFPNOP after an SFPSWAP, on WH.
+(define_enum "xtt_nop_if_after" [
   none
-  (bh 1)
-  (qsr 2)
+  (mad_bh 1)
+  (mad_qsr 2)
+  (swap_wh 4)
 ])
-(define_enum_attr "xtt_dynamic_bug" "xtt_dynamic_bug" (const_string "none"))
+(define_enum_attr "xtt_nop_if_after" "xtt_nop_if_after" (const_string "none"))
 
 ;; rvtt_synth_opcode is used to synthesize sfp/tt instructions that
 ;; are injected into the instruction stream.  rvtt_synth_opcode is
@@ -233,7 +249,7 @@
 	  ] UNSPECV_SFPVARLREG))]
   "TARGET_XTT_TENSIX"
   "# READ %0"
-;; not a xtt_dynamic_bug consumer, it is for the user to get this right.
+;; Carries no xtt_nop_if_after bit, getting this right is up to the user.
   [(set_attr "type" "tensix")
    (set_attr "length" "0")])
 
@@ -542,7 +558,12 @@
        : "SFPLOADI\t%0, %7, %8",
       operands, true, 9);
   }
-  [(set_attr "type" "tensix")])
+  [(set_attr "type" "tensix")
+   (set (attr "xtt_nop_if_after")
+	(if_then_else (match_test "INTVAL (operands[8]) == SFPLOADI_MOD0_UPPER
+				   || INTVAL (operands[8]) == SFPLOADI_MOD0_LOWER")
+		      (const_string "swap_wh")
+		      (const_string "none")))])
 
 (define_expand "rvtt_sfpload"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -680,7 +701,12 @@
          : "SFPLOAD\t%0, %7, %8, %9"),
       operands, true, 10);
   }
-  [(set_attr "type" "tensix")])
+  [(set_attr "type" "tensix")
+   (set (attr "xtt_nop_if_after")
+	(if_then_else (match_test "INTVAL (operands[8]) == SFPLOAD_MOD0_FMT_LO16_ONLY
+				   || INTVAL (operands[8]) == SFPLOAD_MOD0_FMT_HI16_ONLY")
+		      (const_string "swap_wh")
+		      (const_string "none")))])
 
 (define_insn "rvtt_sfploadsrcs_lv_int"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
@@ -928,7 +954,7 @@
    SFP<rvtt_muladd_insn>\t%0, %2, %3, %4
    SFP<rvtt_muladd_insn>\t%0, %2, %3, %4\t# LV:%1"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_expand "rvtt_sfpmad"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -960,7 +986,7 @@
    SFPMAD\t%0, %2, %3, %4, %5
    SFPMAD\t%0, %2, %3, %4, %5\t# LV:%1"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_int_iterator rvtt_muliaddi_op [
   UNSPECV_SFPMULI
@@ -1061,7 +1087,7 @@
     rvtt_merge_lv_src (&operands[6], &operands[5]);
   }
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_expand "rvtt_sfpiadd_v"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -1110,7 +1136,7 @@
 	? nullptr : &operands[3]);
   }
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_insn "rvtt_sfpiadd_v_nv"
   [(unspec_volatile:XTT32SI [
@@ -1121,7 +1147,7 @@
   "TARGET_XTT_TENSIX_QSR"
   "SFPIADD\t%0, %1, 0, %2"
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_expand "rvtt_sfpiadd_i"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -1525,7 +1551,7 @@
    SFP<rvtt_logical_insn>\t%0, %2, %3, %4
    SFP<rvtt_logical_insn>\t%0, %2, %3, %4\t# LV:%1"
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH)"))])
 
 (define_expand "rvtt_sfpnot"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -1598,7 +1624,7 @@
     rvtt_merge_lv_src (&operands[1], &operands[2]);
   }
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_expand "rvtt_sfpshft_i"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -1865,7 +1891,8 @@
   "@
    SFPSTOCHRND\t%0, L9, %2, 0, %3, %4
    SFPSTOCHRND\t%0, L9, %2, 0, %3, %4\t# LV:%1"
-  [(set_attr "type" "tensix")])
+  [(set_attr "type" "tensix")
+   (set_attr "xtt_nop_if_after" "swap_wh")])
 
 (define_expand "rvtt_sfpstochrnd_descale_v"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -1896,7 +1923,8 @@
   "@
    SFPSTOCHRND\t%0, %3, %2, 0, %4, %5
    SFPSTOCHRND\t%0, %3, %2, 0, %4, %5\t# LV:%1"
-  [(set_attr "type" "tensix")])
+  [(set_attr "type" "tensix")
+   (set_attr "xtt_nop_if_after" "swap_wh")])
 
 (define_expand "rvtt_sfpstochrnd_descale_i"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -1984,7 +2012,8 @@
       : "SFPSTOCHRND\t%0, L9, %5, %7, %8, %9",
       operands, true, 10);
   }
-  [(set_attr "type" "tensix")])
+  [(set_attr "type" "tensix")
+   (set_attr "xtt_nop_if_after" "swap_wh")])
 
 (define_expand "rvtt_sfpreadconfig"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -2019,7 +2048,7 @@
   "TARGET_XTT_TENSIX"
   "SFPCONFIG\t%2, 0, %1\t# R:%0 CFG:%2"
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_expand "rvtt_sfpwriteconfig_i"
   [(unspec_volatile:XTT32SI [
@@ -2075,7 +2104,7 @@
       "SFPCONFIG\t%7, %5, %6\t# CFG:%7", operands, false, -1);
   }
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_insn "rvtt_sfplut"
   [(set (match_operand:XTT32SI 0 "register_operand" "=x3")
@@ -2089,7 +2118,7 @@
   "TARGET_XTT_TENSIX_WH_BH"
   "SFPLUT\t%0, %5\t# R:%1,%2,%3,%4"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_insn "rvtt_sfplut_qsr"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -2100,7 +2129,7 @@
   "TARGET_XTT_TENSIX_QSR"
   "SFPLUT\t%0, %2\t# R:%1"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_insn "rvtt_sfplutfp32"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -2111,7 +2140,7 @@
   "TARGET_XTT_TENSIX_QSR"
   "SFPLUTFP32\t%0, %2\t# R:%1"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_insn_and_split "rvtt_sfplutfp32_3r"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -2142,7 +2171,7 @@
   DONE;
 }
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_insn "rvtt_sfplutfp32_3r_split"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -2157,7 +2186,7 @@
   "TARGET_XTT_TENSIX_WH_BH && reload_completed"
   "SFPLUTFP32\t%0, %5\t# R:%1,%2,%3,%4,%6"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_insn "rvtt_sfplutfp32_6r"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -2174,7 +2203,7 @@
   "TARGET_XTT_TENSIX_WH_BH"
   "SFPLUTFP32\t%0, %8\t# R:%1,%2,%3,%4,%5,%6,%7"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_insn "rvtt_sfpswap_int"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -2198,7 +2227,8 @@
       : "SFPSWAP\t%2, %3, %5, %4";
   }
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set_attr "xtt_nop_class" "swap")
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_insn "*rvtt_sfpswap_cst1"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
@@ -2216,7 +2246,8 @@
       : "SFPSWAP\t%1, %2, %4, %3";
   }
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set_attr "xtt_nop_class" "swap")
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_split
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -2261,7 +2292,8 @@
       : "SFPSWAP\t%1, %2, %4, %3";
   }
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set_attr "xtt_nop_class" "swap")
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_split
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -2305,7 +2337,8 @@
       : "SFPSWAP\t%0, %1, %3, %2";
   }
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set_attr "xtt_nop_class" "swap")
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_split
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -2480,7 +2513,7 @@
   "TARGET_XTT_TENSIX"
   "SFPSHFT2\t%0, %0, 0, %7"
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR | XTT_NOP_IF_AFTER_SWAP_WH)"))])
 
 (define_expand "rvtt_sfpshft2_copy4"
   [(set (match_operand:XTT128SI 0 "register_operand")
@@ -2529,7 +2562,7 @@
   "TARGET_XTT_TENSIX"
   "SFPSHFT2\t%0, %0, 0, %8"
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR | XTT_NOP_IF_AFTER_SWAP_WH)"))])
 
 (define_expand "rvtt_sfpshft2_subvec_copy4"
   [(set (match_operand:XTT128SI 0 "register_operand")
@@ -2579,8 +2612,8 @@
   "TARGET_XTT_TENSIX"
   "SFPSHFT2\t%0, %7, 0, %8"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "static")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set_attr "xtt_nop_class" "shft2")
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR | XTT_NOP_IF_AFTER_SWAP_WH)"))])
 
 (define_expand "rvtt_sfpshft2_subvec_shfl1_copy4"
   [(set (match_operand:XTT128SI 0 "register_operand")
@@ -2616,8 +2649,8 @@
   "TARGET_XTT_TENSIX"
   "SFPSHFT2\t%0, %2, 0, %3"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "static")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set_attr "xtt_nop_class" "shft2")
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR | XTT_NOP_IF_AFTER_SWAP_WH)"))])
 
 (define_insn "rvtt_sfpshft2_subvec_shfl1_dead"
   [(unspec_volatile:XTT32SI [
@@ -2630,8 +2663,8 @@
    SFPSHFT2\tL8, %1, 0, %2
    SFPSHFT2\tL8, %1, 0, %2\t# LV:%1"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "static")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_BH | XTT_DYNAMIC_BUG_QSR)"))])
+   (set_attr "xtt_nop_class" "shft2")
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR | XTT_NOP_IF_AFTER_SWAP_WH)"))])
 
 (define_split
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -2833,7 +2866,7 @@
    SFPMUL24\t%0, %2, %3, %4
    SFPMUL24\t%0, %2, %3, %4\t# LV:%1"
   [(set_attr "type" "tensix")
-   (set_attr "xtt_delay" "dynamic")])
+   (set_attr "xtt_nop_class" "mad")])
 
 (define_expand "rvtt_sfparecip"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -2888,7 +2921,7 @@
    SFPNONLINEAR\t%0, %2, %3
    SFPNONLINEAR\t%0, %2, %3\t# LV:%1"
   [(set_attr "type" "tensix")
-   (set (attr "xtt_dynamic_bug") (symbol_ref "xtt_dynamic_bug (XTT_DYNAMIC_BUG_QSR)"))])
+   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_expand "rvtt_ttinsn"
   [(unspec_volatile

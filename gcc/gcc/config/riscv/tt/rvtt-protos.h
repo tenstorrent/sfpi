@@ -163,6 +163,9 @@ constexpr unsigned int SFPLOADI_MOD0_SHORT = 4;
 constexpr unsigned int SFPLOADI_MOD0_UPPER = 8;
 constexpr unsigned int SFPLOADI_MOD0_LOWER = 10;
 
+constexpr unsigned int SFPLOAD_MOD0_FMT_LO16_ONLY = 14;
+constexpr unsigned int SFPLOAD_MOD0_FMT_HI16_ONLY = 15;
+
 constexpr unsigned int SFPLOADSTORE_ADDR_MODE_WH_NOINC = 3;
 constexpr unsigned int SFPLOADSTORE_ADDR_MODE_NOINC = 7;
 constexpr unsigned int SFPLOADSTORE_MOD0_FMT_COPY_MASK = 0x18; // FP32 or FPINT32
