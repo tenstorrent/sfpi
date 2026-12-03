@@ -8,19 +8,22 @@
 
 #pragma once
 
+#if __OPTIMIZE__ < 2
+#warning "compilation without optimization not recommended (use -O2, or greater)"
+#endif
+#if __GXX_RTTI
+#warning "compilation with RTTI not recommended (use -fno-rtti)"
+#endif
+#if __EXCEPTIONS
+#warning "compilation with exceptions not recommended (use -fno-exceptions)"
+#endif
+
 #include "tensix_builtins.h"
 #include "sfpi_constants.h"
 
 #define sfpi_inline __attribute__((always_inline)) inline
 
-// Turn on deprecations by default
-#if defined (SFPI_MARK_DEPRECATED) ? SFPI_MARK_DEPRECATED : 1
 #define __SFPI_DEPRECATED(X) [[deprecated (X)]]
-#define __SFPI_WARN() _Pragma ("GCC warning \"macro is deprecated provide iptr operands explicitly\"")
-#else
-#define __SFPI_DEPRECATED(X)
-#define __SFPI_WARN()
-#endif
 
 namespace sfpi {
 
