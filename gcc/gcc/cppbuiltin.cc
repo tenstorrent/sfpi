@@ -102,7 +102,8 @@ define_builtin_macros_for_compilation_flags (cpp_reader *pfile)
   if (optimize_size)
     cpp_define (pfile, "__OPTIMIZE_SIZE__");
   if (optimize)
-    cpp_define (pfile, "__OPTIMIZE__");
+    // Tenstorrent, expose optimization level to user
+    cpp_define_formatted (pfile, "__OPTIMIZE__=%d", optimize);
 
   if (fast_math_flags_set_p (&global_options))
     cpp_define (pfile, "__FAST_MATH__");
