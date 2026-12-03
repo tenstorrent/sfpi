@@ -520,8 +520,14 @@ fold_live_assign (function *fn)
 		    DUMP("    handling nonimm %s\n", prev_insnd->name);
 		    gcc_assert(prev_insnd->id == rvtt_insn_data::sfploadi_lv);
 		    prev2_stmt = prev_stmt;
-		    gsi_prev_nondebug (&prev_gsi);
-		    gcc_assert(rvtt_get_insn_data (*prev_gsi)->id == rvtt_insn_data::sfploadi);
+		    // This used to look at the prev insn, not follow the SSA
+		    // chain.  Who knows what else lurks in this file. See #35446
+		    auto live = gimple_call_arg (prev_stmt, prev_insnd->live_arg ());
+		    auto stmt = SSA_NAME_DEF_STMT (live);
+		    // FIXME: We should make sure this is not moving before the
+		    // def of the incoming live var.
+		    prev_gsi = gsi_for_stmt (stmt);
+		    gcc_assert(rvtt_get_insn_data (stmt)->id == rvtt_insn_data::sfploadi);
 		  }
 
 		const rvtt_insn_data *new_insnd = prev_insnd->get_live ();
