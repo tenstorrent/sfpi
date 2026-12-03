@@ -227,7 +227,7 @@ public:
 
   virtual bool gate (function *) override
   {
-    return riscv_tt_fix_wh_raw > 0;
+    return riscv_tt_fix_raw > 0;
   }
   
   /* opt_pass methods: */

@@ -381,7 +381,7 @@ check_late (function *fn)
 	      }
 
 	    if (insnd->id == rvtt_insn_data::ttreplay
-		&& riscv_tt_fix_qsr_replay > 0)
+		&& riscv_tt_fix_replay > 0)
 	      {
 		// Quasar erratum, cannot exec-while-loading
 		tree op = gimple_call_arg (call, insnd->imm_arg () + 4);
