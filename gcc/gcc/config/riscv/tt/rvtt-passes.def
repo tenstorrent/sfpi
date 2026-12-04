@@ -23,6 +23,7 @@ INSERT_PASS_BEFORE (pass_all_optimizations, 1, pass_rvtt_check_early);
 INSERT_PASS_BEFORE (pass_all_optimizations, 1, pass_rvtt_immvar_expand);
 INSERT_PASS_BEFORE (pass_all_optimizations, 1, pass_rvtt_synth_split);
 
+// constant_p has been resolved at this point
 INSERT_PASS_BEFORE (pass_dse, 2, pass_rvtt_iptr_anull);
 
 // Insert the bulk of these just before rtl expansion

@@ -68,7 +68,7 @@ RVTT_FN (sfpxlogic,          ,,USI_FTYPE_USI_USI_USI,                           
 RVTT_FN (sfpxpred,           ,,USI_FTYPE_USI_USI,                                            VOL|EMP, ({XM,0xb7},{R}), ECF)
 RVTT_FN (sfpxcond,           ,,USI_FTYPE_USI_USI_USI,                                        VOL, ({XM,0x1},{R},{R}), ECF)
 RVTT_FN (sfpxcmp,            ,,USI_FTYPE_XTT_VEC_XTT_VEC_USI,                                CC(), ({XM,0x3f},{}), ECF)
-RVTT_FN (sfpxloadi,          ,,XTT_VEC_FTYPE_XTT_IPTR_USI_USI_USI_SI,                        0, ({E,0},{ES,6,0}), ECF)
+RVTT_FN (sfpxloadi,          ,,XTT_VEC_FTYPE_XTT_IPTR_USI_USI_USI_SI,                        EXP, ({E,0},{ES,6,0}), ECF)
 
 // If you're putting in nops, you want them preserved, so say it's volatile
 RVTT_FN (sfpnop,             ,,VOID_FTYPE,                                                   VOL, (), ECF)
