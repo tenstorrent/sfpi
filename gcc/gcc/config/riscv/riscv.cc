@@ -12433,6 +12433,18 @@ riscv_convert_vector_chunks (struct gcc_options *opts)
 void
 riscv_override_options_internal (struct gcc_options *opts)
 {
+  if (riscv_tt_fixes == 0)
+    {
+      // -mno-tt-fixes disables every TT erratum workaround that was not
+      // explicitly requested.
+      static int *const fixes[] = {&riscv_tt_fix_replay, &riscv_tt_fix_rocc,
+			    &riscv_tt_fix_fence, &riscv_tt_fix_ebreak,
+			    &riscv_tt_fix_mret, &riscv_tt_fix_raw};
+      for (int *fix : fixes)
+	if (*fix < 0)
+	  *fix = 0;
+    }
+
   if (auto cpu = opts->x_riscv_cpu_string)
     {
       // TT cpu implications
@@ -12445,16 +12457,16 @@ riscv_override_options_internal (struct gcc_options *opts)
 
       if (is_cpu_kind ("tt-wh"))
 	{
-	  if (riscv_tt_fix_wh_raw < 0)
-	    riscv_tt_fix_wh_raw = 1;
-	  if (riscv_tt_fix_wh_fence < 0)
-	    riscv_tt_fix_wh_fence = 1;
+	  if (riscv_tt_fix_raw < 0)
+	    riscv_tt_fix_raw = 1;
+	  if (riscv_tt_fix_fence < 0)
+	    riscv_tt_fix_fence = 1;
 	}
 
       if (is_cpu_kind ("tt-wh") || is_cpu_kind ("tt-bh"))
 	{
-	  if (riscv_tt_fix_whbh_ebreak < 0)
-	    riscv_tt_fix_whbh_ebreak = 1;
+	  if (riscv_tt_fix_ebreak < 0)
+	    riscv_tt_fix_ebreak = 1;
 
 #if 0 // This was previously disabled, don't reenable as a side-effect of
       // fixing unrelated bug
@@ -12473,8 +12485,8 @@ riscv_override_options_internal (struct gcc_options *opts)
 	  // The core can skip an mret that aliases a branch predictor entry.
 	  if (riscv_tt_fix_mret < 0)
 	    riscv_tt_fix_mret = 1;
-	  if (riscv_tt_fix_qsr_replay < 0)
-	    riscv_tt_fix_qsr_replay = 1;
+	  if (riscv_tt_fix_replay < 0)
+	    riscv_tt_fix_replay = 1;
 	}
 
       if (is_cpu_kind ("tt-qsr32") || is_cpu_kind ("tt-bh"))
@@ -12489,8 +12501,8 @@ riscv_override_options_internal (struct gcc_options *opts)
 
       if (is_cpu_kind ("tt-qsr64"))
 	{
-	  if (TARGET_XTT_ROCC_QSR && riscv_tt_fix_qsr_rocc < 0)
-	    riscv_tt_fix_qsr_rocc = 1;
+	  if (TARGET_XTT_ROCC_QSR && riscv_tt_fix_rocc < 0)
+	    riscv_tt_fix_rocc = 1;
 	}
 
       // FIXME: Add tune model for our cores.
