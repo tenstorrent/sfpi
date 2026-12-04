@@ -179,6 +179,9 @@ immvar_expand (gimple_stmt_iterator &gsi, const rvtt_insn_data *insnd, gcall *ca
 {
   if (!insnd->has_imms ())
     return false;
+  if (!insnd->is_expanded ())
+    return false;
+
   tree imm = gimple_call_arg (call, insnd->imm_arg ());
   tree addr = gimple_call_arg (call, 0);
 
@@ -189,9 +192,6 @@ immvar_expand (gimple_stmt_iterator &gsi, const rvtt_insn_data *insnd, gcall *ca
 		    bits, addr, imm, gimple_call_lhs (call));
       return true;
     }
-
-  if (!insnd->is_expanded ())
-    return false;
 
   tree mod = insnd->has_mod () ? gimple_call_arg (call, insnd->mod_arg ()) : nullptr;
   bool expand = TREE_CODE (imm) != INTEGER_CST;
