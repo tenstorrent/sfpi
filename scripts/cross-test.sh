@@ -61,29 +61,32 @@ for tc in native cross; do
 done
 objdump=$sfpi_native/compiler/bin/riscv-tt-elf-objdump
 
+# Results go with the other test results, named like build.sh's
+eval $(cat $BUILD/version $BUILD/cross | $BIN/sfpi-info.sh DIST)
+tests=$BUILD/tests
+results=$tests/cross-${sfpi_arch}_${sfpi_dist}
 work=$BUILD/cross-test
-rm -rf $work
-mkdir -p $work
-failed=
+rm -rf $work $results.{sum,log}
+mkdir -p $work $tests
 for src in tests/cross/*.cc; do
     name=$(basename $src .cc)
     for cpu in $cpus; do
         for tc in native cross; do
             out=$work/$name-$cpu-$tc
             (set -x; ${compiler[$tc]} -mcpu=$cpu -O3 -flto \
-                 -I $BUILD/sfpi/include $src -o $out.elf)
+                 -I $BUILD/sfpi/include $src -o $out.elf) 2>&1 | tee -a $results.log
             # Skip the header, which names the file
             $objdump -d $out.elf | tail -n +3 >$out.dis
         done
-        if diff -u $work/$name-$cpu-{native,cross}.dis; then
-            echo "PASS: $name $cpu"
+        if diff -u $work/$name-$cpu-{native,cross}.dis | tee -a $results.log; then
+            result=PASS
         else
-            echo "FAIL: $name $cpu"
-            failed+=" $name-$cpu"
+            result=FAIL
         fi
+        echo "$result: $name $cpu" | tee -a $results.log $results.sum
     done
 done
-if [[ -n $failed ]]; then
-    echo "ERROR: Code differs from the native toolchain's:$failed" >&2
+if grep -q '^FAIL:' $results.sum; then
+    echo "ERROR: Code differs from the native toolchain's, see $results.log" >&2
     exit 1
 fi
