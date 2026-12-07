@@ -100,16 +100,19 @@ void fn (int i)
 
   __builtin_rvtt_ttinsn (nullptr, 0, 0, 0, 0);
   __builtin_rvtt_ttinsn (nullptr, 0, 65536, 0, 0); // xmod arg not range checked
-  __builtin_rvtt_ttinsn (nullptr, 0, 0, 65536, 0); // { dg-error "is out of range" }
-  __builtin_rvtt_ttinsn (nullptr, 0, 0, 0, 65536); // { dg-error "is out of range" }
+  __builtin_rvtt_ttinsn (nullptr, 0, 0, 65536, 0);
+  __builtin_rvtt_ttinsn (nullptr, 0, 0, 0, 65536);
+
+  __builtin_rvtt_ttinsn (nullptr, 0, 0, 131072, 0); // { dg-error "is out of range" }
+  __builtin_rvtt_ttinsn (nullptr, 0, 0, 0, 131072); // { dg-error "is out of range" }
 
   __builtin_rvtt_ttinsn (nullptr, 0, i, 0, 0); // { dg-error "not a constant" }
   __builtin_rvtt_ttinsn (nullptr, 0, 0, i, 0); // { dg-error "not a constant" }
   __builtin_rvtt_ttinsn (nullptr, 0, 0, 0, i); // { dg-error "not a constant" }  
 
   __builtin_rvtt_ttinsn (nullptr, 0, __builtin_constant_p (i) ? i : 0, 0, 0);
-  __builtin_rvtt_ttinsn (nullptr, 0, 0, __builtin_constant_p (i) ? i : 0, 0);
-  __builtin_rvtt_ttinsn (nullptr, 0, 0, 0, __builtin_constant_p (i) ? i : 0);
+  __builtin_rvtt_ttinsn (nullptr, 0, 0, __builtin_constant_p (i) ? i : 65536, 0);
+  __builtin_rvtt_ttinsn (nullptr, 0, 0, 0, __builtin_constant_p (i) ? i : 65536);
 }
 
 void test_ttreplay_below_bias ()
