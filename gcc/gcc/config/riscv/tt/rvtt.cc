@@ -469,14 +469,17 @@ rvtt_arg_info::rvtt_arg_info (tree arg, bool only_zeroness)
     }
   else if (only_zeroness)
     return;
-  else if (insnd->id == rvtt_insn_data::sfploadi)
+  else if (insnd->id == rvtt_insn_data::sfploadi
+	   || insnd->id == rvtt_insn_data::sfploadi_lv)
     {
       if (!integer_zerop (gimple_call_arg (call, 0)))
 	// Runtime computed value
 	return;
 
       uint32_t val = TREE_INT_CST_LOW (gimple_call_arg (call, insnd->imm_arg ()));
-      switch (TREE_INT_CST_LOW (gimple_call_arg (call, insnd->mod_arg ())))
+      bool live_must_be = false;
+      int mod = TREE_INT_CST_LOW (gimple_call_arg (call, insnd->mod_arg ()));
+      switch (mod)
 	{
 	default:
 	  return;
@@ -491,7 +494,60 @@ rvtt_arg_info::rvtt_arg_info (tree arg, bool only_zeroness)
 
 	case SFPLOADI_MOD0_USHORT:
 	  break;
+
+	case SFPLOADI_MOD0_UPPER:
+	  val <<= 16;
+	  [[fallthrough]];
+
+	case SFPLOADI_MOD0_LOWER:
+	  live_must_be = true;
+	  break;
 	}
+
+      if (insnd->is_live () != live_must_be)
+	return;
+
+      if (insnd->is_live ())
+	{
+	  auto live_var = gimple_call_arg (call, insnd->live_arg ());
+	  if (!SSA_VAR_P (live_var))
+	    return;
+
+	  auto *prev_insnd = rvtt_get_insn_data (SSA_NAME_DEF_STMT (live_var));
+	  if (!prev_insnd || prev_insnd->id != rvtt_insn_data::sfploadi)
+	    return;
+
+	  auto *prev_call = as_a <gcall *> (SSA_NAME_DEF_STMT (live_var));
+	  if (!integer_zerop (gimple_call_arg (prev_call, 0)))
+	    // Runtime computed value
+	    return;
+
+	  uint32_t prev_val = TREE_INT_CST_LOW (gimple_call_arg (prev_call, prev_insnd->imm_arg ()));
+	  switch (TREE_INT_CST_LOW (gimple_call_arg (prev_call, prev_insnd->mod_arg ())))
+	    {
+	    default:
+	      return;
+
+	    case SFPLOADI_MOD0_FLOATB:
+	      prev_val <<= 16;
+	      break;
+
+	    case SFPLOADI_MOD0_SHORT:
+	      prev_val = int32_t (prev_val << 16) >> 16;
+	      break;
+
+	    case SFPLOADI_MOD0_USHORT:
+	      break;
+	    }
+
+	  if (mod == SFPLOADI_MOD0_UPPER)
+	    prev_val = uint16_t (prev_val);
+	  else
+	    prev_val = (prev_val >> 16) << 16;
+
+	  val |= prev_val;
+	}
+
       cst = val;
     }
   else

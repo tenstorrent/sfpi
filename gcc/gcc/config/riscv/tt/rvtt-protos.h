@@ -108,7 +108,8 @@ public:
 
   uint32_t get_cst () const { return cst; };
   bool is_zero () const { return is_cst () && !get_cst (); }
-
+  bool is_neg () const { return is_cst () && int32_t (get_cst ()) < 0; }
+  bool is_non_neg () const { return is_cst () && int32_t (get_cst ()) >= 0; }
 };
 
 extern bool rvtt_hll_p (rtx pat);
