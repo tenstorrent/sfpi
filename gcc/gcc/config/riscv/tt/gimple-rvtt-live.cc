@@ -378,7 +378,7 @@ copy_args_to_live_insn (gimple *new_stmt, unsigned int live_arg, gcall *stmt)
 // break_liveness
 // Processes the liveness data to find instructions that do not need to be
 // live and breaks the liveness connection by either deleting the sfpassign_lv
-// (livness assignment) or changing the instruction to the non-live version
+// (liveness assignment) or changing the instruction to the non-live version
 static void
 break_liveness(function *fn, call_liveness& liveness)
 {
