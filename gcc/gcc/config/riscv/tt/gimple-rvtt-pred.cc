@@ -40,7 +40,7 @@ along with GCC; see the file COPYING3.  If not see
 #include <unordered_set>
 
 namespace {
-// A predicate node marks an block.if/else/end.
+// A predicate node marks a block/if/else/end.
 // We constrain the graph.  The graph doesn't persist beyond the current
 // function's processing.
 
@@ -485,9 +485,98 @@ pred_node::builder::check_control_flows (function *fn) const
 static bool v_if_ok;
 static GTY(()) pred_node *predicates;
 
-using call_vec_t = std::vector<gcall *>;
+namespace {
+  struct cond_block {
+    std::vector<gcall *> calls;
+    unsigned pos = 0;
 
-static bool expand_cond (call_vec_t &, unsigned &ix,
+    void check_not_cc (rvtt_insn_data const *insnd, gcall *call);
+    void check_not_active (gcall *call);
+    void start (gcall *call);
+    void finish ();
+    void record (gcall *call);
+    bool verify (gcall *call);
+  };
+}
+
+void
+cond_block::check_not_cc (rvtt_insn_data const *insnd, gcall *call)
+{
+  if (!calls.empty () && insnd->sets_cc (call))
+    error_at (gimple_location (call),
+	      "disallowed cc-setting builtin %qD within predication region",
+	      gimple_call_fndecl (call));
+}
+
+void
+cond_block::check_not_active (gcall *call)
+{
+  if (calls.empty ())
+    return;
+
+  if (calls.front ())
+    {
+      if (!call)
+	call = calls.front ();
+      error_at (gimple_location (call),
+		"%s predication region",
+		call ? "disallowed nested" : "untermated");
+    }
+  calls.clear ();
+}
+
+void
+cond_block::start (gcall *call)
+{
+  calls.push_back (call);
+  pos = 0;
+}
+
+void
+cond_block::finish ()
+{
+  calls.front () = nullptr;
+  calls.back () = nullptr;
+  for (auto *xcall : calls)
+    if (xcall)
+      {
+	auto gsi = gsi_for_stmt (xcall);
+	unlink_stmt_vdef (xcall);
+	gsi_remove (&gsi, true);
+      }
+
+  calls.clear ();
+}
+
+void
+cond_block::record (gcall *call)
+{
+  if (calls.empty ())
+    error_at (gimple_location (call),
+	      "predication builtin %qD outside of predication region",
+	      gimple_call_fndecl (call));
+  calls.push_back (call);
+}
+
+bool
+cond_block::verify (gcall *call)
+{
+  if (!calls.front ())
+    return true; // Already errored
+
+  auto expected = pos < calls.size () ? calls[pos++] : nullptr;
+  if (expected == call)
+    return false; // OK
+
+  calls.front () = nullptr; // Record that there's a problem
+  error_at (gimple_location (call),
+	    "unexpected builtin %qD used within predication region",
+	    gimple_call_fndecl (call));
+
+  return true;
+}
+
+static bool expand_cond (cond_block &,
 			 gimple_stmt_iterator &leftmost, gimple_stmt_iterator &rightmost,
 			 tree var, gcall *sink, expand_flags flags);
 
@@ -697,24 +786,6 @@ expand_cmp_using_gtle (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&
   insert_new_call (right, cmp, call);
 
   return false;
-}
-
-static bool
-verify_cond_call_placement (call_vec_t &conds, unsigned &ix, gcall *call)
-{
-  if (!conds[0])
-    return true; // Already errored
-
-  auto expected = ix < conds.size () ? conds[ix++] : nullptr;
-  if (expected == call)
-    return false; // OK
-
-  conds[0] = nullptr;
-  error_at (gimple_location (call),
-	    "unexpected builtin %qD used within predication region",
-	    gimple_call_fndecl (call));
-
-  return true;
 }
 
 static gcall *
@@ -955,7 +1026,7 @@ expand_cmp (gimple_stmt_iterator &left, gimple_stmt_iterator &right,
 // saved_enables.
 
 static bool
-expand_logical (call_vec_t &conds, unsigned &ix,
+expand_logical (cond_block &conds,
 		gimple_stmt_iterator &leftmost, gimple_stmt_iterator &rightmost,
 		gcall *call, const rvtt_insn_data *call_insnd,  expand_flags flags)
 {
@@ -965,12 +1036,12 @@ expand_logical (call_vec_t &conds, unsigned &ix,
   if (op == SFPXLOGIC_MOD1_NOT)
     {
       flags ^= EF_negate;
-      return expand_cond (conds, ix, leftmost, rightmost, lhs, call, flags);
+      return expand_cond (conds, leftmost, rightmost, lhs, call, flags);
     }
   if (op == SFPXLOGIC_MOD1_NEARBY)
     {
       flags |= EF_nearby;
-      return expand_cond (conds, ix, leftmost, rightmost, lhs, call, flags);
+      return expand_cond (conds, leftmost, rightmost, lhs, call, flags);
     }
 
   bool negated = op == (flags & EF_negate ? SFPXLOGIC_MOD1_AND : SFPXLOGIC_MOD1_OR);
@@ -979,12 +1050,12 @@ expand_logical (call_vec_t &conds, unsigned &ix,
 
   // Emit LEFT
   gimple_stmt_iterator lhs_rightmost;
-  bool left_negated = expand_cond (conds, ix, leftmost, lhs_rightmost, lhs, call, flags);
+  bool left_negated = expand_cond (conds, leftmost, lhs_rightmost, lhs, call, flags);
 
   // Emit RIGHT
   gimple_stmt_iterator rhs_leftmost;
   tree rhs = gimple_call_arg (call, call_insnd->mod_arg () + 2);
-  bool right_negated = expand_cond (conds, ix, rhs_leftmost, rightmost, rhs, call, flags);
+  bool right_negated = expand_cond (conds, rhs_leftmost, rightmost, rhs, call, flags);
 
   if (right_negated)
     {
@@ -1025,7 +1096,7 @@ expand_logical (call_vec_t &conds, unsigned &ix,
 }
 
 static bool
-expand_cond (call_vec_t &conds, unsigned &ix,
+expand_cond (cond_block &conds,
 	     gimple_stmt_iterator &leftmost, gimple_stmt_iterator &rightmost,
 	     tree var, gcall *sink, expand_flags flags)
 {
@@ -1048,18 +1119,18 @@ expand_cond (call_vec_t &conds, unsigned &ix,
 	break;
 
       case rvtt_insn_data::sfpxlogic:
-	negated = expand_logical (conds, ix, leftmost, rightmost,
+	negated = expand_logical (conds, leftmost, rightmost,
 				  call, insnd, flags);
 	break;
       }
 
-  verify_cond_call_placement (conds, ix, call);
+  conds.verify (call);
 
   return negated;
 }
 
 static bool
-expand_conditionals (pred_node::builder &builder, call_vec_t &conds, basic_block bb)
+expand_conditionals (pred_node::builder &builder, cond_block &conds, basic_block bb)
 {
   bool changed = false;
   pred_node *node = nullptr;
@@ -1074,10 +1145,7 @@ expand_conditionals (pred_node::builder &builder, call_vec_t &conds, basic_block
       switch (insnd->id)
 	{
 	default:
-	  if (!conds.empty () && insnd->sets_cc (call))
-	    error_at (gimple_location (call),
-		      "disallowed cc-setting builtin %qD within predication region",
-		      gimple_call_fndecl (call));
+	  conds.check_not_cc (insnd, call);
 	  break;
 
 	case rvtt_insn_data::sfpxpred:
@@ -1088,18 +1156,12 @@ expand_conditionals (pred_node::builder &builder, call_vec_t &conds, basic_block
 		print_gimple_stmt (dump_file, call, 0);
 	       }
 
-	    if (!conds.empty ())
-	      {
-		conds.clear ();
-		error_at (gimple_location (call),
-			  "Disallowed nested predication region");
-	      }
-
 	    int xmod = TREE_INT_CST_LOW (gimple_call_arg (call, insnd->mod_arg ()));
 	    node = new (ggc_alloc<pred_node> ()) pred_node (call, xmod);
 
+	    conds.check_not_active (call);
 	    if (xmod & SFPXPRED_MOD1_IF)
-	      conds.push_back (call);
+	      conds.start (call);
 	    else
 	      builder.record (node, call);
 	  }
@@ -1108,11 +1170,7 @@ expand_conditionals (pred_node::builder &builder, call_vec_t &conds, basic_block
 	case rvtt_insn_data::sfpxlogic:
 	case rvtt_insn_data::sfpxcmp:
 	case rvtt_insn_data::sfpxcond:
-	  if (conds.empty ())
-	    error_at (gimple_location (call),
-		      "predication builtin %qD outside of predication region",
-		      gimple_call_fndecl (call));
-	  conds.push_back (call);
+	  conds.record (call);
 	  if (insnd->id != rvtt_insn_data::sfpxcond)
 	    break;
 
@@ -1131,41 +1189,25 @@ expand_conditionals (pred_node::builder &builder, call_vec_t &conds, basic_block
 	  if (!first)
 	    break;
 
-	  unsigned ix = 0;
-	  verify_cond_call_placement (conds, ix, first);
+	  conds.verify (first);
 
 	  tree cond_var = gimple_call_arg (call, insnd->mod_arg () + 2);
 	  gimple_stmt_iterator leftmost, rightmost;
-	  expand_cond (conds, ix, leftmost, rightmost, cond_var, call, EF_none);
+	  expand_cond (conds, leftmost, rightmost, cond_var, call, EF_none);
 
-	  verify_cond_call_placement (conds, ix, call);
+	  conds.verify (call);
 
 	  gimple_call_set_arg (call, insnd->mod_arg () + 2, integer_zero_node);
 	  update_stmt (call);
 
 	  // Delete the sfpxlogic and xfpxcmp calls
-	  conds.front () = nullptr;
-	  conds.back () = nullptr;
-	  for (auto *xcall : conds)
-	    if (xcall)
-	      {
-		auto gsi = gsi_for_stmt (xcall);
-		unlink_stmt_vdef (xcall);
-		gsi_remove (&gsi, true);
-	      }
-
-	  conds.clear ();
+	  conds.finish ();
 	  changed = true;
 	  break;
 	}
     }
 
-  if (!conds.empty ())
-    {
-      error_at (gimple_location (conds.front ()),
-		"untermated predication region");
-      conds.clear ();
-    }
+  conds.check_not_active (nullptr);
 
   return changed;
 }
@@ -1181,7 +1223,7 @@ static unsigned
 expand_vif (function *fn)
 {
   pred_node::builder builder;
-  call_vec_t cond_vec;
+  cond_block conds;
   bool changed = false;
 
   // Walk the blocks in something like graph order.  With the exception of
@@ -1201,7 +1243,7 @@ expand_vif (function *fn)
       auto [bb, node] = worklist.front ();
       worklist.pop_front ();
       builder.set_node (node);
-      if (expand_conditionals (builder, cond_vec, bb))
+      if (expand_conditionals (builder, conds, bb))
 	changed = true;
 
       edge e;
