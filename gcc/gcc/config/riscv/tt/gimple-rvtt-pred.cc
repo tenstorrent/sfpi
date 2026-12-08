@@ -642,7 +642,7 @@ static bool
 expand_cmp_using_gtle (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&args)[2], unsigned op, unsigned type)
 {
   if (op == SFPXCMP_MOD1_CC_EQ || op == SFPXCMP_MOD1_CC_NE)
-    // Add a combine pattern to turn an sfpiadd_v/setcc into a pari of sfple's
+    // Add a combine pattern to turn an sfpiadd_v/setcc into a pair of sfple's
     return expand_cmp_using_sub (right, cmp, args, op, type);
 
   if (op < SFPXCMP_MOD1_CC_GT)
@@ -923,7 +923,7 @@ expand_logical (call_vec_t &conds, unsigned &ix,
     emit_compc (rightmost, call);
 
   if (left_negated)
-    // Parent needs a fence for this node's left and side (if the parent
+    // Parent needs a fence for this node's lefthand side (if the parent
     // isn't the root)
     negated = true;
 
