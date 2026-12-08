@@ -2943,15 +2943,20 @@
   DONE;
 })
 
-(define_insn "rvtt_ttinsn_int"
+(define_insn_and_rewrite "rvtt_ttinsn_int"
   [(unspec_volatile:XTT32SI [
-     (match_operand:SI    0 "mem_or_0_operand"  "J,m")
+     (match_operand:SI    0 "mem_or_0_operand"  "X,m")
      (match_operand:SI    1 "reg_or_const_int_operand" "n,r")
      ] UNSPECV_TTINSN)]
   "TARGET_XTT_TENSIX"
   "@
    .ttinsn\t%1
    sw\t%1,%0"
+  "&& GET_CODE (operands[0]) == MEM
+   && CONST_INT_P (operands[1])"
+  {
+    operands[0] = CONST0_RTX (SImode);
+  }
   [(set_attr "type" "tensix")])
 
 (define_expand "rvtt_ttreplay"
