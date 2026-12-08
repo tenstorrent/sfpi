@@ -488,89 +488,47 @@ static GTY(()) pred_node *predicates;
 using call_vec_t = std::vector<gcall *>;
 
 static bool expand_cond (call_vec_t &, unsigned &ix,
-			 gimple_stmt_iterator *leftmost, gimple_stmt_iterator *rightmost,
+			 gimple_stmt_iterator &leftmost, gimple_stmt_iterator &rightmost,
 			 tree var, gcall *sink, expand_flags flags);
 
 static void
-finish_new_insn (gimple_stmt_iterator *gsip, bool insert_before, gimple *new_stmt, gcall *stmt)
+insert_new_call (gimple_stmt_iterator &gsip, gimple *new_stmt, gcall *stmt)
 {
   gimple_set_location (new_stmt, gimple_location (stmt));
-  if (insert_before)
-    gsi_insert_before (gsip, new_stmt, GSI_NEW_STMT);
-  else
-    gsi_insert_after (gsip, new_stmt, GSI_NEW_STMT);
+  gsi_insert_after (&gsip, new_stmt, GSI_NEW_STMT);
 }
 
 static void
-emit_pushc (gimple_stmt_iterator *gsip, gcall *stmt, bool insert_before)
+emit_pushc (gimple_stmt_iterator &gsip, gcall *stmt)
 {
-  const rvtt_insn_data *new_insnd =
-    rvtt_get_insn_data(rvtt_insn_data::sfppushc);
-  gimple *new_stmt = gimple_build_call(new_insnd->decl (), 1,
-				       build_int_cst (unsigned_type_node, SFPPUSHCC_MOD1_PUSH));
-  finish_new_insn (gsip, insert_before, new_stmt, stmt);
+  auto *new_insnd = rvtt_get_insn_data (rvtt_insn_data::sfppushc);
+  gimple *new_stmt = gimple_build_call (new_insnd->decl (), 1,
+				        build_int_cst (unsigned_type_node, SFPPUSHCC_MOD1_PUSH));
+  insert_new_call (gsip, new_stmt, stmt);
 }
 
 static void
-emit_popc (gimple_stmt_iterator *gsip, gcall *stmt, bool insert_before)
+emit_popc (gimple_stmt_iterator &gsip, gcall *stmt)
 {
-  const rvtt_insn_data *new_insnd =
-    rvtt_get_insn_data(rvtt_insn_data::sfppopc);
-  gimple *new_stmt = gimple_build_call(new_insnd->decl (), 1,
-				       build_int_cst (unsigned_type_node, SFPPOPCC_MOD1_POP));
-  finish_new_insn(gsip, insert_before, new_stmt, stmt);
+  auto *new_insnd = rvtt_get_insn_data (rvtt_insn_data::sfppopc);
+  gimple *new_stmt = gimple_build_call (new_insnd->decl (), 1,
+					build_int_cst (unsigned_type_node, SFPPOPCC_MOD1_POP));
+  insert_new_call(gsip, new_stmt, stmt);
 }
 
 static void
-emit_compc (gimple_stmt_iterator *gsip, gcall *stmt, bool emit_before)
+emit_compc (gimple_stmt_iterator &gsip, gcall *stmt)
 {
-  const rvtt_insn_data *new_insnd =
-    rvtt_get_insn_data(rvtt_insn_data::sfpcompc);
-  gimple *new_stmt = gimple_build_call(new_insnd->decl (), 0);
-  finish_new_insn(gsip, emit_before, new_stmt, stmt);
-}
-
-static tree
-emit_loadi(gimple_stmt_iterator *gsip, gcall *stmt, int val, bool emit_before)
-{
-  const rvtt_insn_data *new_insnd =
-    rvtt_get_insn_data(rvtt_insn_data::sfploadi);
-  gimple *new_stmt = gimple_build_call(new_insnd->decl (), 5, null_pointer_node,
-				       build_int_cst (unsigned_type_node, val),
-				       integer_zero_node, integer_zero_node,
-				       build_int_cst (unsigned_type_node, SFPLOADI_MOD0_SHORT));
-  tree tmp = make_ssa_name (TREE_TYPE (TREE_TYPE (new_insnd->decl ())), new_stmt);
-  gimple_call_set_lhs (new_stmt, tmp);
-
-  finish_new_insn(gsip, emit_before, new_stmt, stmt);
-
-  return tmp;
-}
-
-static tree
-emit_loadi_lv(gimple_stmt_iterator *gsip, gcall *stmt, tree lhs, tree in, int val, bool emit_before)
-{
-  const rvtt_insn_data *new_insnd =
-    rvtt_get_insn_data(rvtt_insn_data::sfploadi_lv);
-  gimple *new_stmt = gimple_build_call (new_insnd->decl (), 6, null_pointer_node, in,
-					build_int_cst (unsigned_type_node, val),
-					integer_zero_node, integer_zero_node,
-					build_int_cst (unsigned_type_node, SFPLOADI_MOD0_SHORT));
-  if (lhs == NULL_TREE)
-    lhs = make_ssa_name (TREE_TYPE (TREE_TYPE (new_insnd->decl ())), new_stmt);
-  gimple_call_set_lhs (new_stmt, lhs);
-
-  finish_new_insn(gsip, emit_before, new_stmt, stmt);
-
-  return lhs;
+  auto *new_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpcompc);
+  gimple *new_stmt = gimple_build_call (new_insnd->decl (), 0);
+  insert_new_call (gsip, new_stmt, stmt);
 }
 
 static void
-emit_setcc (gimple_stmt_iterator *gsip, gcall *stmt, tree in,
-	    unsigned mod, unsigned type, bool emit_before)
+emit_setcc (gimple_stmt_iterator &gsip, gcall *stmt, tree in,
+	    unsigned mod, unsigned type)
 {
-  const rvtt_insn_data *new_insnd =
-    rvtt_get_insn_data(rvtt_insn_data::sfpsetcc);
+  auto *new_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpsetcc);
   gimple *new_stmt = gimple_build_call (new_insnd->decl (), new_insnd->num_args ());
   gimple_call_set_arg (new_stmt, new_insnd->src_arg (), in);
   gimple_call_set_arg (new_stmt, new_insnd->mod_arg (),
@@ -578,7 +536,7 @@ emit_setcc (gimple_stmt_iterator *gsip, gcall *stmt, tree in,
   if (TARGET_XTT_TENSIX_QSR)
     gimple_call_set_arg (new_stmt, new_insnd->mod_arg () + 1,
 			 build_int_cst (unsigned_type_node, type));
-  finish_new_insn(gsip, emit_before, new_stmt, stmt);
+  insert_new_call (gsip, new_stmt, stmt);
 }
 
 static unsigned
@@ -597,7 +555,7 @@ commute_cmp_args (unsigned op, rvtt_arg_info (&args)[2])
    FIXME: integral ordering compares ignore overflow -- that's bug 14598. */
 
 static bool
-expand_cmp_using_sub (gimple_stmt_iterator *right, gcall *cmp, rvtt_arg_info (&args)[2], unsigned op, unsigned type)
+expand_cmp_using_sub (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&args)[2], unsigned op, unsigned type)
 {
   // Turn GT/GE to LT/LE to avoid extra insn,
   // Turn 0 EQ/NE A into A EQ/NE 0 to avoid subtract
@@ -621,8 +579,7 @@ expand_cmp_using_sub (gimple_stmt_iterator *right, gcall *cmp, rvtt_arg_info (&a
 	  gimple_call_set_arg (lreg_call, 0, reg);
 	  neg1 = make_ssa_name (TREE_TYPE (args[0].get_arg ()));
 	  gimple_call_set_lhs (lreg_call, neg1);
-	  gimple_set_location (lreg_call, gimple_location (cmp));
-	  gsi_insert_after (right, lreg_call, GSI_NEW_STMT);
+	  insert_new_call (right, lreg_call, cmp);
 
 	  sub_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpmad);
 	  sub_mod = TARGET_XTT_TENSIX_WH ? 0 : SFPMAD_MOD1_BH_COMPL_A;
@@ -658,8 +615,7 @@ expand_cmp_using_sub (gimple_stmt_iterator *right, gcall *cmp, rvtt_arg_info (&a
 	  args[0].set_arg (tmp);
 	  gimple_set_lhs (sub_call, tmp);
 	}
-      gimple_set_location (sub_call, gimple_location (cmp));
-      gsi_insert_after (right, sub_call, GSI_NEW_STMT);
+      insert_new_call (right, sub_call, cmp);
     }
 
   if (setcc_op >= 0)
@@ -674,7 +630,7 @@ expand_cmp_using_sub (gimple_stmt_iterator *right, gcall *cmp, rvtt_arg_info (&a
       };
       // We always want to use INT type as we're jus concerned about the sign bit
       emit_setcc (right, cmp, args[0].get_arg (), setcc_map[setcc_op],
-		  SFPSETCC_IMM_TYPE_INT, false);
+		  SFPSETCC_IMM_TYPE_INT);
     }
 
   return false;
@@ -683,10 +639,10 @@ expand_cmp_using_sub (gimple_stmt_iterator *right, gcall *cmp, rvtt_arg_info (&a
 /* Expand compare using gt, le insns. For equality compares emit using sub. */
 
 static bool
-expand_cmp_using_gtle (gimple_stmt_iterator *right, gcall *cmp, rvtt_arg_info (&args)[2], unsigned op, unsigned type)
+expand_cmp_using_gtle (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&args)[2], unsigned op, unsigned type)
 {
   if (op == SFPXCMP_MOD1_CC_EQ || op == SFPXCMP_MOD1_CC_NE)
-    // Add a combine pattern to turn an sfpiadd_v/setcc into a pari of sfple's
+    // Add a combine pattern to turn an sfpiadd_v/setcc into a pair of sfple's
     return expand_cmp_using_sub (right, cmp, args, op, type);
 
   if (op < SFPXCMP_MOD1_CC_GT)
@@ -716,13 +672,13 @@ expand_cmp_using_gtle (gimple_stmt_iterator *right, gcall *cmp, rvtt_arg_info (&
       auto type_arg = build_int_cst (unsigned_type_node, gtle_type_map[type]);
       gimple_call_set_arg (call, insnd->mod_arg () + 1, type_arg);
     }
-  gimple_set_location (call, gimple_location (cmp));
-  gsi_insert_after (right, call, GSI_NEW_STMT);
+  insert_new_call (right, call, cmp);
+
   return false;
 }
 
 static bool
-verify_cond_call (call_vec_t &conds, unsigned &ix, gcall *call)
+verify_cond_call_placement (call_vec_t &conds, unsigned &ix, gcall *call)
 {
   if (!conds[0])
     return true; // Already errored
@@ -735,6 +691,7 @@ verify_cond_call (call_vec_t &conds, unsigned &ix, gcall *call)
   error_at (gimple_location (call),
 	    "unexpected builtin %qD used within predication region",
 	    gimple_call_fndecl (call));
+
   return true;
 }
 
@@ -751,11 +708,16 @@ verify_cond_var (tree var, gcall *call)
   return nullptr;
 }
 
+// CMP is an sfpxcmp, which we expand to an ordered sequence of underlying
+// compare insns and logical operations.  LEFT returns pointing at the cmp and
+// RIGHT at the last inserted insn.  Something is always inserted at RIGHT, but
+// not always at LEFT
+
 static bool
-expand_cmp (gimple_stmt_iterator *left, gimple_stmt_iterator *right,
+expand_cmp (gimple_stmt_iterator &left, gimple_stmt_iterator &right,
 	    gcall *cmp, const rvtt_insn_data *insnd, expand_flags flags)
 {
-  *left = *right = gsi_for_stmt (cmp);
+  left = right = gsi_for_stmt (cmp);
 
   unsigned mod = TREE_INT_CST_LOW (gimple_call_arg (cmp, insnd->mod_arg ()));
   unsigned type = (mod >> SFPXCMP_MOD1_TYPE_SHIFT) & SFPXCMP_MOD1_TYPE_MASK;
@@ -769,7 +731,8 @@ expand_cmp (gimple_stmt_iterator *left, gimple_stmt_iterator *right,
      {gimple_call_arg (cmp, insnd->src_arg (1)), true}};
 
   /*
-    We have SFPGT & SFPLE, which work on smag, 2's complement and unsigned (arch-depending)
+  If we have SFPGT & SFPLE, which work on smag, 2's complement and unsigned (arch-depending)
+    
   LT  b > a
   GE  b <= a
   EQ  b <= a && a >= b (avoid clobbering a tmp)
@@ -825,10 +788,11 @@ expand_cmp (gimple_stmt_iterator *left, gimple_stmt_iterator *right,
   constant folding using the sign of the constant to handle the result in the
   different-signs case.
 
-  0-0  a - b, neg means a < b
-  1-1  a - b, neg means a < b
-  1-0  int a is < b, uint a is > b
-  0-1  int a is > b, uint a is < b
+  SA SB
+  0 - 0  a - b, neg means a < b
+  1 - 1  a - b, neg means a < b
+  1 - 0  int a is < b, uint a is > b
+  0 - 1  int a is > b, uint a is < b
 
   t = a ^ b, is neg or non-neg
   t = a - b, is neg or non-neg
@@ -892,7 +856,7 @@ expand_cmp (gimple_stmt_iterator *left, gimple_stmt_iterator *right,
 
 static bool
 expand_logical (call_vec_t &conds, unsigned &ix,
-		gimple_stmt_iterator *leftmost, gimple_stmt_iterator *rightmost,
+		gimple_stmt_iterator &leftmost, gimple_stmt_iterator &rightmost,
 		gcall *call, const rvtt_insn_data *call_insnd,  expand_flags flags)
 {
   unsigned op = TREE_INT_CST_LOW (gimple_call_arg (call, call_insnd->mod_arg ()));
@@ -915,28 +879,51 @@ expand_logical (call_vec_t &conds, unsigned &ix,
 
   // Emit LEFT
   gimple_stmt_iterator lhs_rightmost;
-  bool left_negated = expand_cond (conds, ix, leftmost, &lhs_rightmost, lhs, call, flags);
+  bool left_negated = expand_cond (conds, ix, leftmost, lhs_rightmost, lhs, call, flags);
 
   // Emit RIGHT
   gimple_stmt_iterator rhs_leftmost;
   tree rhs = gimple_call_arg (call, call_insnd->mod_arg () + 2);
-  bool right_negated = expand_cond (conds, ix, &rhs_leftmost, rightmost, rhs, call, flags);
+  bool right_negated = expand_cond (conds, ix, rhs_leftmost, rightmost, rhs, call, flags);
 
   if (right_negated)
     {
-      emit_pushc (&rhs_leftmost, call, true);
-      tree saved_enables = emit_loadi (&rhs_leftmost, call, 1, true);
+      auto *readlreg_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpreadlreg);
+      auto *type = TREE_TYPE (TREE_TYPE (readlreg_insnd->decl ()));
 
-      saved_enables = emit_loadi_lv (rightmost, call, NULL_TREE, saved_enables, 0, false);
-      emit_popc (rightmost, call, false);
-      emit_setcc (rightmost, call, saved_enables, SFPSETCC_MOD1_LREG_EQ0, SFPSETCC_IMM_TYPE_INT, false);
+      auto *zero_call = gimple_build_call (readlreg_insnd->decl (), 1,
+					   build_int_cst (unsigned_type_node, CREG_IDX_0));
+      auto *zero_var = make_ssa_name (type, zero_call);
+      gimple_call_set_lhs (zero_call, zero_var);
+      // A defect in the LV pass (#35446), means we have to place this in a
+      // separate CC block.  LV pass needs to know about reading lregs directly
+      // is not CC-reg affected.  For neatness prefer inserting at rightmost.
+      // Fortunately our cstlreg/nv/concat/split fixups migrate this to the use
+      // point so we don't reserve an lreg over the right evaluation.
+      insert_new_call (rhs_leftmost, zero_call, call);
+
+      auto *one_call = gimple_build_call (readlreg_insnd->decl (), 1,
+					  build_int_cst (unsigned_type_node, CREG_IDX_1));
+      auto *one_var = make_ssa_name (type, one_call);
+      gimple_call_set_lhs (one_call, one_var);
+      insert_new_call (rightmost, one_call, call);
+
+      auto *assign_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpassign_lv);
+      auto *assign_call = gimple_build_call (assign_insnd->decl (), 2, zero_var, one_var);
+      auto *save_var =  make_ssa_name (type, assign_call);
+      gimple_call_set_lhs (assign_call, save_var);
+      insert_new_call (rightmost, assign_call, call);
+
+      emit_pushc (rhs_leftmost, call);
+      emit_popc (rightmost, call);
+      emit_setcc (rightmost, call, save_var, SFPSETCC_MOD1_LREG_NE0, SFPSETCC_IMM_TYPE_INT);
     }
 
   if (negated)
-    emit_compc (rightmost, call, false);
+    emit_compc (rightmost, call);
 
   if (left_negated)
-    // Parent needs a fence for this node's left and side (if the parent
+    // Parent needs a fence for this node's lefthand side (if the parent
     // isn't the root)
     negated = true;
 
@@ -945,7 +932,7 @@ expand_logical (call_vec_t &conds, unsigned &ix,
 
 static bool
 expand_cond (call_vec_t &conds, unsigned &ix,
-	     gimple_stmt_iterator *leftmost, gimple_stmt_iterator *rightmost,
+	     gimple_stmt_iterator &leftmost, gimple_stmt_iterator &rightmost,
 	     tree var, gcall *sink, expand_flags flags)
 {
   bool negated = false;
@@ -961,7 +948,7 @@ expand_cond (call_vec_t &conds, unsigned &ix,
       case rvtt_insn_data::sfpxcmp:
 	if (expand_cmp (leftmost, rightmost, call, insnd, flags))
 	  {
-	    emit_compc (rightmost, call, false);
+	    emit_compc (rightmost, call);
 	    negated = true;
 	  }
 	break;
@@ -972,11 +959,7 @@ expand_cond (call_vec_t &conds, unsigned &ix,
 	break;
       }
 
-  verify_cond_call (conds, ix, call);
-
-  unlink_stmt_vdef (call);
-  gimple_stmt_iterator gsi = gsi_for_stmt (call);
-  gsi_remove (&gsi, true);
+  verify_cond_call_placement (conds, ix, call);
 
   return negated;
 }
@@ -1055,16 +1038,28 @@ expand_conditionals (pred_node::builder &builder, call_vec_t &conds, basic_block
 	    break;
 
 	  unsigned ix = 0;
-	  verify_cond_call (conds, ix, first);
+	  verify_cond_call_placement (conds, ix, first);
 
 	  tree cond_var = gimple_call_arg (call, insnd->mod_arg () + 2);
 	  gimple_stmt_iterator leftmost, rightmost;
-	  expand_cond (conds, ix, &leftmost, &rightmost, cond_var, call, EF_none);
+	  expand_cond (conds, ix, leftmost, rightmost, cond_var, call, EF_none);
 
-	  verify_cond_call (conds, ix, call);
+	  verify_cond_call_placement (conds, ix, call);
 
 	  gimple_call_set_arg (call, insnd->mod_arg () + 2, integer_zero_node);
 	  update_stmt (call);
+
+	  // Delete the sfpxlogic and xfpxcmp calls
+	  conds.front () = nullptr;
+	  conds.back () = nullptr;
+	  for (auto *xcall : conds)
+	    if (xcall)
+	      {
+		auto gsi = gsi_for_stmt (xcall);
+		unlink_stmt_vdef (xcall);
+		gsi_remove (&gsi, true);
+	      }
+
 	  conds.clear ();
 	  changed = true;
 	  break;
@@ -1083,7 +1078,7 @@ expand_conditionals (pred_node::builder &builder, call_vec_t &conds, basic_block
 
 // The hardware does not support OR and generates some comparisons (LTE, GE)
 // by ANDing others together and issuing a compc.  This requires refactoring
-// boolean expressions using De Moragan's laws.	 The root of a tree is anchored
+// boolean expressions using De Morgan's laws.  The root of a tree is anchored
 // by an sfpxcondb.  All dependent operations are chained to this by their
 // return values.  This pass traverses the tree, more or less deletes it and
 // replaces it with one that works w/ the HW.
