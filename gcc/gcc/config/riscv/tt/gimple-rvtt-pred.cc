@@ -961,15 +961,6 @@ expand_cond (call_vec_t &conds, unsigned &ix,
 
   verify_cond_call_placement (conds, ix, call);
 
-#if 0
-  unlink_stmt_vdef (call);
-  bool at_left = call == *leftmost;
-  gimple_stmt_iterator gsi = gsi_for_stmt (call);
-  gsi_remove (&gsi, true);
-  if (at_left)
-    leftmost = gsi;
-#endif
-
   return negated;
 }
 
