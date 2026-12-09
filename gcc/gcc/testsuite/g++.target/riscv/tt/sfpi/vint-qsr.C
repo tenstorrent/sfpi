@@ -100,8 +100,7 @@ void slength () {
 **	# READ L2
 **	SFPMOV	L7, L2, 0	# LV:L7
 **	SFPENCC	3, 10
-**	SFPMOV	L1, L7, 2
-**	SFPIADD	L1, L9, 0, 2
+**	SFPGT	L7, L9, 0, 1
 **	# READ L3
 **	SFPMOV	L7, L3, 0	# LV:L7
 **	SFPENCC	3, 10
@@ -188,8 +187,7 @@ void ulength () {
 **	SFPMOV	L7, L2, 0	# LV:L7
 **	SFPENCC	3, 10
 **	SFPLOADI	L1, 16, 2
-**	SFPMOV	L2, L7, 2
-**	SFPIADD	L2, L1, 0, 2
+**	SFPGT	L7, L1, 0, 1
 **	# READ L3
 **	SFPMOV	L7, L3, 0	# LV:L7
 **	SFPENCC	3, 10

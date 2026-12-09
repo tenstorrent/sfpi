@@ -17,7 +17,7 @@ void bad()
 /*
 **_Z3badv:
 **	# READ L0
-**	SFPIADD	L0, L9, 0, 2
+**	SFPGT	L0, L9, 0, 1
 **	SFPENCC	3, 10
 **	ret
 */
