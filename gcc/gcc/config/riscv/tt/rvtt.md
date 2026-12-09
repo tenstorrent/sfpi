@@ -516,8 +516,7 @@
   auto opc = CONST0_RTX (SImode);
   auto enc = CONST0_RTX (SImode);
   auto insn = CONST0_RTX (SImode);
-  auto imm = operands[3];
-  if (!CONST_INT_P (imm))
+  if (!CONST_INT_P (operands[3]))
     {
       mem = gen_rtx_MEM (SImode, operands[1]);
       int op
@@ -527,27 +526,26 @@
         : (gcc_unreachable (), 0);
       opc = GEN_INT (op);
       enc = GEN_INT (rvtt_synth (UINTVAL (operands[5])).src_shift (0).dst_shift (20));
-      imm = rvtt_gen_rtx_noval (GET_MODE (imm));
       insn = operands[4];
     }
 
   emit_insn (gen_rvtt_sfploadi_lv_int
     (operands[0], mem, opc, enc, insn,
      rvtt_gen_rtx_noval (XTT32SImode),
-     operands[2], imm, operands[6]));
+     operands[2], operands[3], operands[6]));
   DONE;
 })
 
-(define_insn "rvtt_sfploadi_lv_int"
+(define_insn_and_rewrite "rvtt_sfploadi_lv_int"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r") ;; insn
+          (match_operand:SI    1 "mem_or_0_operand"  "X,X,m,m")
+          (match_operand:SI    2 "const_int_operand" "X,X,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "X,X,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "X,X,r,r") ;; insn
           (match_operand:XTT32SI 5 "noval_operand"   "xn,xn,xn,xn") ;; src (none)
           (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn") ;; imm
+          (match_operand:SI    7 "reg_or_const_int_or_noval_operand" "n,n,xn,xn") ;; imm
           (match_operand:SI    8 "const_int_operand" "n,n,n,n")
 	  ] UNSPECV_SFPLOADI))
    (clobber (match_scratch:SI  9 "=X,X,&r,&r"))]
@@ -558,6 +556,18 @@
        ? "SFPLOADI\t%0, %7, %8\t# LV:%6"
        : "SFPLOADI\t%0, %7, %8",
       operands, true, 9);
+  }
+  "&& GET_CODE (operands[1]) == MEM && !noval_operand (operands[7], GET_MODE (operands[7]))"
+  {
+    if (CONST_INT_P (operands[7]))
+      {
+        operands[1] = CONST0_RTX (SImode);
+	operands[2] = CONST0_RTX (SImode);
+	operands[3] = CONST0_RTX (SImode);
+	operands[4] = CONST0_RTX (SImode);
+      }
+    else
+      operands[7] = rvtt_gen_rtx_noval (GET_MODE (operands[7]));
   }
   [(set_attr "type" "tensix")
    (set (attr "xtt_nop_if_after")
@@ -2952,8 +2962,7 @@
   "@
    .ttinsn\t%1
    sw\t%1,%0"
-  "&& GET_CODE (operands[0]) == MEM
-   && CONST_INT_P (operands[1])"
+  "&& GET_CODE (operands[0]) == MEM && CONST_INT_P (operands[1])"
   {
     operands[0] = CONST0_RTX (SImode);
   }
