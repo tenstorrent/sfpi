@@ -632,7 +632,7 @@ expand_cmp_using_sub (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&a
 	0xff,
 	0xff,
       };
-      // We always want to use INT type as we're jus concerned about the sign bit
+      // We always want to use INT type as we're just concerned about the sign bit
       emit_setcc (right, cmp, args[0].get_arg (), setcc_map[setcc_op],
 		  SFPSETCC_IMM_TYPE_INT);
     }
@@ -712,10 +712,70 @@ verify_cond_var (tree var, gcall *call)
   return nullptr;
 }
 
+// Do some preconditiong to simplify eas cases of comparisons near zero
+
+static bool
+precondition (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&args)[2],
+	      unsigned &op, unsigned type, expand_flags flags)
+{
+  if (type > SFPXCMP_MOD1_TYPE_INT)
+    return false;
+
+  bool x_ge_one = args[1].is_cst () && args[1].get_cst () == 1 && op == SFPXCMP_MOD1_CC_GE;
+  if (x_ge_one || (args[0].is_cst () && args[0].get_cst () == 1 && op == SFPXCMP_MOD1_CC_LE))
+    {
+      // 1 <= x -> 0 < x
+      // x >= 1 -> x > 0
+      auto *readlreg_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpreadlreg);
+      auto *readlreg_call = gimple_build_call (readlreg_insnd->decl (), 1,
+					       build_int_cst (unsigned_type_node, CREG_IDX_0));
+      auto *readlreg_var = make_ssa_name (TREE_TYPE (TREE_TYPE (readlreg_insnd->decl ())), readlreg_call);
+      gimple_call_set_lhs (readlreg_call, readlreg_var);
+      insert_new_call (right, cmp, readlreg_call);
+      args[x_ge_one] = readlreg_var;
+      op = x_ge_one ? SFPXCMP_MOD1_CC_GT : SFPXCMP_MOD1_CC_LT;
+    }
+
+  if (type != SFPXCMP_MOD1_TYPE_UINT)
+    return false;
+
+  for (int ix = 0; ix != 2; ix++)
+    if (args[ix].is_zero ())
+      switch (op ^ (ix ? SFPXCMP_MOD1_CC_LT ^ SFPXCMP_MOD1_CC_GT : 0))
+	{
+	case SFPXCMP_MOD1_CC_LE:
+	  return true;
+
+	case SFPXCMP_MOD1_CC_GT:
+	  {
+	    // Disable all the lanes, it'd be nice if this could be propagated up.
+	    auto *readlreg_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpreadlreg);
+	    auto *readlreg_call = gimple_build_call (readlreg_insnd->decl (), 1,
+						     build_int_cst (unsigned_type_node, CREG_IDX_0));
+	    auto *readlreg_var = make_ssa_name (TREE_TYPE (TREE_TYPE (readlreg_insnd->decl ())), readlreg_call);
+	    gimple_call_set_lhs (readlreg_call, readlreg_var);
+	    insert_new_call (right, cmp, readlreg_call);
+
+	    // cst reg 0 is never not zero
+	    emit_setcc (right, cmp, readlreg_var,
+			SFPSETCC_MOD1_LREG_NE0, SFPSETCC_IMM_TYPE_INT);
+	  }
+	  return true;
+
+	case SFPXCMP_MOD1_CC_LT:
+	case SFPXCMP_MOD1_CC_GE:
+	  if (!(flags & EF_nearby))
+	    // != is cheaper than ordering, when things are not nearby
+	    op ^= SFPXCMP_MOD1_CC_LT ^ SFPXCMP_MOD1_CC_NE;
+	  return false;
+	}
+
+  return false;
+}
+
 // CMP is an sfpxcmp, which we expand to an ordered sequence of underlying
 // compare insns and logical operations.  LEFT returns pointing at the cmp and
-// RIGHT at the last inserted insn.  Something is always inserted at RIGHT, but
-// not always at LEFT
+// RIGHT at the last inserted insn (if any).
 
 static bool
 expand_cmp (gimple_stmt_iterator &left, gimple_stmt_iterator &right,
@@ -731,8 +791,11 @@ expand_cmp (gimple_stmt_iterator &left, gimple_stmt_iterator &right,
     op ^= SFPXCMP_MOD1_CC_EQ ^ SFPXCMP_MOD1_CC_NE;
 
   rvtt_arg_info args[2] =
-    {{gimple_call_arg (cmp, insnd->src_arg (0)), true},
-     {gimple_call_arg (cmp, insnd->src_arg (1)), true}};
+    {{gimple_call_arg (cmp, insnd->src_arg (0))},
+     {gimple_call_arg (cmp, insnd->src_arg (1))}};
+
+  if (precondition (right, cmp, args, op, type, flags))
+    return false;
 
   /*
   If we have SFPGT & SFPLE, which work on smag, 2's complement and unsigned (arch-depending)
