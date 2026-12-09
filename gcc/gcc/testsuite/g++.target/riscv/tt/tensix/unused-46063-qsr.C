@@ -19,7 +19,7 @@ void addv () {
 /*
 **_Z4addvv:
 **	SFPLOAD	L0, 0, 0, 0, 0, 0
-**	SFPIADD	L10, L0, 0, 2
+**	SFPGT	L10, L0, 0, 1
 **	SFPMOV	L0, L9, 0	# LV:L0
 **	SFPENCC	3, 10
 **	SFPSTORE	L0, 0, 0, 0, 0, 0
