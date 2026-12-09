@@ -45,7 +45,7 @@ void slength () {
     v = __builtin_rvtt_sfpreadlreg (2);
   } v_endif;
 
-  v_if (v > 0) {
+  v_if (nearby (v > 0)) {
     v = __builtin_rvtt_sfpreadlreg (3);
   } v_endif;
 
@@ -61,7 +61,7 @@ void slength () {
     u = __builtin_rvtt_sfpreadlreg (2);
   } v_endif;
 
-  v_if (u > 0) {
+  v_if (nearby (u > 0)) {
     u = __builtin_rvtt_sfpreadlreg (3);
   } v_endif;
 
@@ -84,7 +84,8 @@ void slength () {
 **	# READ L2
 **	SFPMOV	L0, L2, 0	# LV:L0
 **	SFPENCC	3, 10
-**	SFPGT	L0, L9, 0, 1
+**	SFPMOV	L1, L0, 2
+**	SFPIADD	L1, L9, 0, 2
 **	# READ L3
 **	SFPMOV	L0, L3, 0	# LV:L0
 **	SFPENCC	3, 10
@@ -96,7 +97,7 @@ void slength () {
 **	# READ L1
 **	SFPMOV	L7, L1, 0	# LV:L7
 **	SFPENCC	3, 10
-**	SFPSETCC	L7, 0, 0
+**	SFPSETCC	L9, 0, 2
 **	# READ L2
 **	SFPMOV	L7, L2, 0	# LV:L7
 **	SFPENCC	3, 10
@@ -105,7 +106,6 @@ void slength () {
 **	# READ L3
 **	SFPMOV	L7, L3, 0	# LV:L7
 **	SFPENCC	3, 10
-**	SFPSETCC	L7, 0, 4
 **	# READ L4
 **	SFPMOV	L7, L4, 0	# LV:L7
 **	SFPENCC	3, 10
