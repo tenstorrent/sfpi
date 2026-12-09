@@ -11,7 +11,7 @@ using namespace sfpi;
 void bad()
 {
   vUInt i = l_reg[LRegs::LReg0];
-  v_if (i > 0) {
+  v_if (nearby (i > 0)) {
   } v_endif;
 }
 /*
