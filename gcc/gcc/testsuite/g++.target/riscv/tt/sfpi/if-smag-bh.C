@@ -12,7 +12,7 @@ void one () {
   vInt a = dst_reg[0];
   vMag b = dst_reg[1];
 
-  v_if (a < b) {
+  v_if (nearby (a < b)) {
     a = 0;
   } v_endif;
 

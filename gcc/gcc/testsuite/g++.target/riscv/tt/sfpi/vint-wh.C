@@ -123,15 +123,15 @@ void ulength () {
     v = __builtin_rvtt_sfpreadlreg (1);
   } v_endif;
 
-  v_if (v < 0x10) {
+  v_if (nearby (v < 0x10)) {
     v = __builtin_rvtt_sfpreadlreg (2);
   } v_endif;
 
-  v_if (v > 0x10) {
+  v_if (nearby (v > 0x10)) {
     v = __builtin_rvtt_sfpreadlreg (3);
   } v_endif;
 
-  v_if (v >= 0x10) {
+  v_if (nearby (v >= 0x10)) {
     v = __builtin_rvtt_sfpreadlreg (4);
   } v_endif;
 
@@ -139,15 +139,15 @@ void ulength () {
     u = __builtin_rvtt_sfpreadlreg (1);
   } v_endif;
 
-  v_if (u < 0x10u) {
+  v_if (nearby (u < 0x10u)) {
     u = __builtin_rvtt_sfpreadlreg (2);
   } v_endif;
 
-  v_if (u > 0x10u) {
+  v_if (nearby (u > 0x10u)) {
     u = __builtin_rvtt_sfpreadlreg (3);
   } v_endif;
 
-  v_if (u >= 0x10u) {
+  v_if (nearby (u >= 0x10u)) {
     u = __builtin_rvtt_sfpreadlreg (4);
   } v_endif;
 

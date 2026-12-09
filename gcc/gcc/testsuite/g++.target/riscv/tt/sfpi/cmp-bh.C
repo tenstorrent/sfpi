@@ -94,10 +94,9 @@ void fp16b () {
   vFloat a = dst_reg[0];
   vInt b = dst_reg[1];
 
-  v_if (b < 0x7f80000) {
+  v_if (nearby (b < 0x7f80000)) {
     a = 0;
   } v_endif;
-  
 
   dst_reg[0] = a;
 }
@@ -118,9 +117,9 @@ void gt () {
   vInt b = dst_reg[1];
   vInt c = dst_reg[2];
 
-  v_if (b > 0) {
+  v_if (nearby (b > 0)) {
     a = 0;
-  } v_elseif (c > 0) {
+  } v_elseif (nearby (c > 0)) {
     a = 1.0f;
   } v_endif;
   
@@ -147,9 +146,9 @@ void le () {
   vInt b = dst_reg[1];
   vInt c = dst_reg[2];
 
-  v_if (b <= 0) {
+  v_if (nearby (b <= 0)) {
     a = 0;
-  } v_elseif (c <= 0) {
+  } v_elseif (nearby (c <= 0)) {
     a = 1.0f;
   } v_endif;
   

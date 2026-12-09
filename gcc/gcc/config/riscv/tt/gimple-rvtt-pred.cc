@@ -583,6 +583,7 @@ static bool expand_cond (cond_block &,
 static tree
 insert_new_call (gimple_stmt_iterator &gsip, gcall *orig, gimple *new_stmt, tree lhs = nullptr)
 {
+
   // Make sure we don't swap the arguments
   gcc_checking_assert (rvtt_get_insn_data (orig)->id == rvtt_insn_data::sfpxcmp
 		       || rvtt_get_insn_data (orig)->id == rvtt_insn_data::sfpxlogic);
@@ -635,7 +636,6 @@ emit_setcc (gimple_stmt_iterator &gsip, gcall *orig, tree in,
   insert_new_call (gsip, orig, new_stmt);
 }
 
-
 static void
 emit_false (gimple_stmt_iterator &right, gcall *cmp)
 {
@@ -649,6 +649,37 @@ emit_false (gimple_stmt_iterator &right, gcall *cmp)
   // cst reg 0 is never not zero
   emit_setcc (right, cmp, readlreg_var,
 	      SFPSETCC_MOD1_LREG_NE0, SFPSETCC_IMM_TYPE_INT);
+}
+
+static tree
+emit_negate (gimple_stmt_iterator &right, gcall *cmp, tree var)
+{
+  auto not_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpnot);
+  auto negate_call = gimple_build_call (not_insnd->decl (), 1, var);
+
+  return insert_new_call (right, cmp, negate_call, make_ssa_name (TREE_TYPE (var), negate_call));
+}
+
+static tree
+emit_logic (gimple_stmt_iterator &right, gcall *cmp, rvtt_insn_data::insn_id id, tree a, tree b)
+{
+  auto logic_insnd = rvtt_get_insn_data (id);
+  auto logic_call = gimple_build_call (logic_insnd->decl (), 2, a, b);
+
+  return insert_new_call (right, cmp, logic_call, make_ssa_name (TREE_TYPE (a), logic_call));
+}
+
+static tree
+emit_isub (gimple_stmt_iterator &right, gcall *cmp, tree a, tree b)
+{
+  auto iadd_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpiadd_v);
+  auto iadd_call = gimple_build_call (iadd_insnd->decl (), iadd_insnd->num_args ());
+  gimple_call_set_arg (iadd_call, iadd_insnd->src_arg (0), a);
+  gimple_call_set_arg (iadd_call, iadd_insnd->src_arg (1), b);
+  gimple_call_set_arg (iadd_call, iadd_insnd->mod_arg (),
+		       build_int_cst (unsigned_type_node,
+				      SFPIADD_MOD1_CC_NONE | SFPIADD_MOD1_ARG_2SCOMP_LREG_DST));
+  return insert_new_call (right, cmp, iadd_call, make_ssa_name (TREE_TYPE (a), iadd_call));
 }
 
 static unsigned
@@ -743,6 +774,119 @@ expand_cmp_using_sub (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&a
       emit_setcc (right, cmp, args[0].get_arg (), setcc_map[setcc_op],
 		  SFPSETCC_IMM_TYPE_INT);
     }
+
+  return false;
+}
+
+/* Expand using subtract that is correct over the whole 32-bit range.
+   Do this via bitmasking and a final setcc, rather than boolean operations on
+   the CC flags themselves.  This results in shorter and simpler sequences.
+   (To do the latter would require this done as some kind of preconditioning of
+   the graph, knowing ehther we needed to invert or not.
+   We don't have general folding, so use what we know to minimize the sequence
+   generated.  We don't consider optimizing CST0 op CST1.  */
+
+static bool
+expand_cmp_using_full_sub (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&args)[2],
+			   unsigned op, unsigned type)
+{
+  if (type == SFPXCMP_MOD1_TYPE_INT
+      && ((args[0].is_zero () && op > SFPXCMP_MOD1_CC_GE)
+	  || (args[1].is_zero () && op < SFPXCMP_MOD1_CC_GT)))
+    return expand_cmp_using_sub (right, cmp, args, op, type);
+
+  if (op >= SFPXCMP_MOD1_CC_GT)
+    op = commute_cmp_args (op, args);
+
+  // Only signed or unsigned and LT or GE
+  gcc_checking_assert (type <= SFPXCMP_MOD1_TYPE_INT && op <= SFPXCMP_MOD1_CC_GE);
+
+  bool is_unsigned = type == SFPXCMP_MOD1_TYPE_UINT;
+  bool is_lt = op == SFPXCMP_MOD1_CC_LT;
+
+  bool arg0_is_cst = args[0].is_cst ();
+  if (arg0_is_cst || args[1].is_cst ())
+    {
+      bool arg_is_neg  = args[!arg0_is_cst].is_neg ();
+
+      // arg0 is cst
+      // NEG  <int  b: ~b    | (b &  (a - b))
+      // NEG  >=int b: false | (b & ~(a - b))
+      // NEG <uint  b: false | (b &  (a - b))
+      // NEG >=uint b: ~b    | (b & ~(a - b))
+
+      // POS  <int  b: ~(true & (b | ~(a - b)))
+      // POS  >=int b: ~(~b   & (b |  (a - b)))
+      // POS <uint  b: ~(~b   & (b | ~(a - b)))
+      // POS >=uint b: ~(true & (b |  (a - b)))
+
+      //arg1 is cst
+      // a  <int  NEG: false | (a &  (a - b))
+      // a  >=int NEG: ~a    | (a & ~(a - b))
+      // a <uint  NEG: ~a    | (a &  (a - b))
+      // a >=uint NEG: false | (a & ~(a - b))
+
+      // a  <int  POS: ~(~a   & (a | ~(a - b))
+      // a  >=int POS: ~(true & (a |  (a - b))
+      // a <uint  POS: ~(true & (a | ~(a - b))
+      // a >=uint POS: ~(~a   & (a |  (a - b))
+
+      // Compute a - b
+      auto iadd_var = emit_isub (right, cmp, args[0].get_arg (), args[1].get_arg ());
+
+      if (arg_is_neg != is_lt)
+	// negate a - b
+	iadd_var = emit_negate (right, cmp, iadd_var);
+
+      // and | or
+      auto final_var = emit_logic (right, cmp,
+				   arg_is_neg ? rvtt_insn_data::sfpand : rvtt_insn_data::sfpor,
+				   iadd_var, args[arg0_is_cst].get_arg ());
+
+      if ((arg_is_neg != is_lt) != (is_unsigned == arg0_is_cst))
+	{
+	  auto var = emit_negate (right, cmp, args[arg0_is_cst].get_arg ());
+	  final_var = emit_logic (right, cmp, rvtt_insn_data::sfpand, final_var, var);
+	}
+
+      emit_setcc (right, cmp, final_var,
+		  arg_is_neg ? SFPSETCC_MOD1_LREG_LT0 : SFPSETCC_MOD1_LREG_GTE0,
+		  SFPSETCC_IMM_TYPE_INT);
+      return false;
+    }
+
+  // General case
+  // a  <int  b: ((a ^ b) & a) | (~(a ^ b) & (a - b))
+  // a  >=int b: ((a ^ b) & b) | ~((a ^ b) | (a - b))
+  // a <uint  b: ((a ^ b) & b) | (~(a ^ b) & (a - b))
+  // a >=uint b: ((a ^ b) & a) | ~((a ^ b) | (a - b))
+
+  // Compute a ^ b
+  tree xor_var = emit_logic (right, cmp, rvtt_insn_data::sfpxor,
+			     args[0].get_arg (), args[1].get_arg ());
+
+  // Compute the LHS sub-expression
+  auto lhs_var = emit_logic (right, cmp, rvtt_insn_data::sfpand,
+			     xor_var, args[is_unsigned ^ is_lt].get_arg ());
+
+  // Compute the RHS sub-expression
+  if (is_lt)
+    xor_var = emit_negate (right, cmp, xor_var);
+
+  auto iadd_var = emit_isub (right, cmp, args[0].get_arg (), args[1].get_arg ());
+
+  auto rhs_var = emit_logic (right, cmp, is_lt ? rvtt_insn_data::sfpand : rvtt_insn_data::sfpor,
+			     iadd_var, xor_var);
+
+  if (!is_lt)
+    // negate the rhs
+    rhs_var = emit_negate (right, cmp, rhs_var);
+
+  // Combine the expressions
+  auto final_var = emit_logic (right, cmp, rvtt_insn_data::sfpor, rhs_var, lhs_var);
+
+  // And set cc.  It'd be nice it one could do this directly from the or
+  emit_setcc (right, cmp, final_var, SFPSETCC_MOD1_LREG_LT0, SFPSETCC_IMM_TYPE_INT);
 
   return false;
 }
@@ -911,14 +1055,6 @@ expand_cmp (gimple_stmt_iterator &left, gimple_stmt_iterator &right,
   GT  a > b
   LE  a <= b
 
-  if one side is zero:
-  LT0  0>a
-  GE0  0<=a
-  EQ0  a==0 or for signed_zeros as for above
-  NE0  a!=0 or for signed_zeros as for above
-  GT0  a>0
-  LE0  a<=0
-
   If we do not have SFPGT & SFPLE, then we need to use a subtract.
 
   For float we do:
@@ -929,15 +1065,7 @@ expand_cmp (gimple_stmt_iterator &left, gimple_stmt_iterator &right,
   GT  b - a neg
   LE  b - a non neg
 
-  These ignore signed_zero
-  LT0  a is neg
-  GE0  a is non neg
-  EQ0  a is zero
-  NE0  a is non zero
-  GT0  a is non neg and a is non zero
-  LE0  not (a is non neg and a is non zero)
-
-  For int and uint we do: (this ignores the overflow problem)
+  For nearby int and uint we do:
   LT  a - b is neg
   GE  a - b is non neg
   EQ  a - b is zero
@@ -945,40 +1073,13 @@ expand_cmp (gimple_stmt_iterator &left, gimple_stmt_iterator &right,
   GT  b - a neg
   LE  b - a non neg
 
-  LT0  a is neg (false for uint)
-  GE0  a is non neg (true for uint)
-  EQ0  a is zero
-  NE0  a is non zero
-  GT0  a is non neg and a is non zero (just is non zero for uint)
-  LE0  not (a is non neg and a is non zero) (just is zero for uint)
+  For arbitrary int and uint we do:
 
-  FIXME: The following about ordered compares of ints is not yet implemented.
+  LT-int  ((a ^ b) & a) | (~(a ^ b) & (a - b)
+  GE-int  ((a ^ b) & b) | ~((a ^ b) | (a - b))
+  LT-uint ((a ^ b) & b) | (~(a ^ b) & (a - b))
+  GE-uint ((a ^ b) & a) | ~((a ^ b) | (a - b))
 
-  For int and uint correctly we must have both values within 2^31 of eachother,
-  do this by checking if the sign bits match or not.  This would be worth doing
-  constant folding using the sign of the constant to handle the result in the
-  different-signs case.
-
-  SA SB
-  0 - 0  a - b, neg means a < b
-  1 - 1  a - b, neg means a < b
-  1 - 0  int a is < b, uint a is > b
-  0 - 1  int a is > b, uint a is < b
-
-  t = a ^ b, is neg or non-neg
-  t = a - b, is neg or non-neg
-
-  txor = a ^ b, ta_b = a - b
-
-  Int:
-  LT (txor is non-neg AND ta_b is neg) OR (txor is neg AND a is neg)
-  GE (txor is non-neg AND ta_b is non-neg) OR (txor is neg AND a is non-neg)
-  GT handle as b LT a
-  LE handle as b GE a
-
-  UInt:
-  LT (txor is non-neg AND ta_b is neg) OR (txor is neg AND a is non-neg)
-  GE (txor is non-neg AND ta_b is non-neg) OR (txor is neg AND a is neg)
   GT handle as b LT a
   LE handle as b GE a
 
@@ -993,14 +1094,20 @@ expand_cmp (gimple_stmt_iterator &left, gimple_stmt_iterator &right,
 
   // uint<int<smag<float
   bool negated = false;
+  bool is_eq = (op | (SFPXCMP_MOD1_CC_NE ^ SFPXCMP_MOD1_CC_EQ)) == SFPXCMP_MOD1_CC_NE;
   if ((TARGET_XTT_TENSIX_BH_QSR && type >= SFPXCMP_MOD1_TYPE_SMAG)
       || (TARGET_XTT_TENSIX_QSR && type == SFPXCMP_MOD1_TYPE_INT
-	  && ((op | (SFPXCMP_MOD1_CC_NE ^ SFPXCMP_MOD1_CC_EQ)) == SFPXCMP_MOD1_CC_NE
-	      || !(flags & EF_nearby))))
+	  && (is_eq || !(flags & EF_nearby))))
     negated = expand_cmp_using_gtle (right, cmp, args, op, type);
-  else if (type != SFPXCMP_MOD1_TYPE_SMAG
-	   || ((op | (SFPXCMP_MOD1_CC_NE ^ SFPXCMP_MOD1_CC_EQ)) == SFPXCMP_MOD1_CC_NE))
-    negated = expand_cmp_using_sub (right, cmp, args, op, type);
+  else if (type != SFPXCMP_MOD1_TYPE_SMAG || is_eq)
+    {
+      if (type <= SFPXCMP_MOD1_TYPE_INT
+	  && !is_eq
+	  && !(flags & EF_nearby))
+	negated = expand_cmp_using_full_sub (right, cmp, args, op, type);
+      else
+	negated = expand_cmp_using_sub (right, cmp, args, op, type);
+    }
   else
     {
       // Users just love peeking under the covers.

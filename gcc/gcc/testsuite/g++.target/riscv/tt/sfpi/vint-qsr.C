@@ -7,7 +7,6 @@ namespace ckernel{
 #include <sfpi.h>
 
 using namespace sfpi;
-
 void negate () {
   auto a = vInt (1);
   auto b = -a;
@@ -120,16 +119,14 @@ void ulength () {
   v_if (v == 0x10) {
     v = __builtin_rvtt_sfpreadlreg (1);
   } v_endif;
-
-  v_if (v < 0x10) {
+  v_if (nearby (v < 0x10)) {
     v = __builtin_rvtt_sfpreadlreg (2);
   } v_endif;
-
-  v_if (v > 0x10) {
+  v_if (nearby (v > 0x10)) {
     v = __builtin_rvtt_sfpreadlreg (3);
   } v_endif;
 
-  v_if (v >= 0x10) {
+  v_if (nearby (v >= 0x10)) {
     v = __builtin_rvtt_sfpreadlreg (4);
   } v_endif;
 
@@ -137,18 +134,17 @@ void ulength () {
     u = __builtin_rvtt_sfpreadlreg (1);
   } v_endif;
 
-  v_if (u < 0x10u) {
+  v_if (nearby (u < 0x10u)) {
     u = __builtin_rvtt_sfpreadlreg (2);
   } v_endif;
 
-  v_if (u > 0x10u) {
+  v_if (nearby (u > 0x10u)) {
     u = __builtin_rvtt_sfpreadlreg (3);
   } v_endif;
 
-  v_if (u >= 0x10u) {
+  v_if (nearby (u >= 0x10u)) {
     u = __builtin_rvtt_sfpreadlreg (4);
   } v_endif;
-
   __builtin_rvtt_sfpwritelreg (v.get (), 0);
   __builtin_rvtt_sfpwritelreg (u.get (), 7);
 }
@@ -161,8 +157,7 @@ void ulength () {
 **	# READ L1
 **	SFPMOV	L0, L1, 0	# LV:L0
 **	SFPENCC	3, 10
-**	SFPLOADI	L1, 16, 2
-**	SFPGT	L1, L0, 0, 1
+**	SFPIADD	L8, L0, -16, 1
 **	# READ L2
 **	SFPMOV	L0, L2, 0	# LV:L0
 **	SFPENCC	3, 10
@@ -171,8 +166,7 @@ void ulength () {
 **	# READ L3
 **	SFPMOV	L0, L3, 0	# LV:L0
 **	SFPENCC	3, 10
-**	SFPLOADI	L1, 16, 2
-**	SFPLE	L1, L0, 0, 1
+**	SFPIADD	L8, L0, -16, 9
 **	# READ L4
 **	SFPMOV	L0, L4, 0	# LV:L0
 **	SFPENCC	3, 10

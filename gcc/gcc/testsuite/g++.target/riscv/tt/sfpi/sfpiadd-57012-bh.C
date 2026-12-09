@@ -15,7 +15,7 @@ void orig () {
   v_block {
     sfpi::vInt e_lt_255 = (__builtin_rvtt_sfpiadd_i) (nullptr, e.get(), -255, 0, 0, sfpi::SFPIADD_MOD1_CC_LT0);
     y = sfpi::setexp(y, e);
-    v_if(e_lt_255 < -254) {
+    v_if (nearby (e_lt_255 < -254)) {
       y = 0.0f;
     }
     v_endif;
@@ -46,7 +46,7 @@ void opt () {
   sfpi::vInt e_lt_255 = e - 255;
   v_if (e_lt_255 < 0) {
     y = sfpi::setexp(y, e);
-    v_if(e_lt_255 < -254) {
+    v_if (nearby (e_lt_255 < -254)) {
       y = 0.0f;
     }
     v_endif;
