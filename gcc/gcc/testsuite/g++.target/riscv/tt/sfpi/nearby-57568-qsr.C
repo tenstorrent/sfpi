@@ -21,7 +21,7 @@ void Foo () {
 **_Z3Foov:
 **	# READ L0
 **	# READ L1
-**	SFPIADD	L1, L0, 0, 2
+**	SFPGT	L1, L0, 0, 1
 **	SFPMOV	L0, L9, 0	# LV:L0
 **	SFPENCC	3, 10
 **	# WRITE L0
