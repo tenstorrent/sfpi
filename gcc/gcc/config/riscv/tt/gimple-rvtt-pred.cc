@@ -492,40 +492,44 @@ static bool expand_cond (call_vec_t &, unsigned &ix,
 			 tree var, gcall *sink, expand_flags flags);
 
 static void
-insert_new_call (gimple_stmt_iterator &gsip, gimple *new_stmt, gcall *stmt)
+insert_new_call (gimple_stmt_iterator &gsip, gcall *orig, gimple *new_stmt)
 {
-  gimple_set_location (new_stmt, gimple_location (stmt));
+  // Make sure we don't swap the arguments
+  gcc_checking_assert (rvtt_get_insn_data (orig)->id == rvtt_insn_data::sfpxcmp
+		       || rvtt_get_insn_data (orig)->id == rvtt_insn_data::sfpxlogic);
+
+  gimple_set_location (new_stmt, gimple_location (orig));
   gsi_insert_after (&gsip, new_stmt, GSI_NEW_STMT);
 }
 
 static void
-emit_pushc (gimple_stmt_iterator &gsip, gcall *stmt)
+emit_pushc (gimple_stmt_iterator &gsip, gcall *orig)
 {
   auto *new_insnd = rvtt_get_insn_data (rvtt_insn_data::sfppushc);
   gimple *new_stmt = gimple_build_call (new_insnd->decl (), 1,
 				        build_int_cst (unsigned_type_node, SFPPUSHCC_MOD1_PUSH));
-  insert_new_call (gsip, new_stmt, stmt);
+  insert_new_call (gsip, orig, new_stmt);
 }
 
 static void
-emit_popc (gimple_stmt_iterator &gsip, gcall *stmt)
+emit_popc (gimple_stmt_iterator &gsip, gcall *orig)
 {
   auto *new_insnd = rvtt_get_insn_data (rvtt_insn_data::sfppopc);
   gimple *new_stmt = gimple_build_call (new_insnd->decl (), 1,
 					build_int_cst (unsigned_type_node, SFPPOPCC_MOD1_POP));
-  insert_new_call(gsip, new_stmt, stmt);
+  insert_new_call(gsip, orig, new_stmt);
 }
 
 static void
-emit_compc (gimple_stmt_iterator &gsip, gcall *stmt)
+emit_compc (gimple_stmt_iterator &gsip, gcall *orig)
 {
   auto *new_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpcompc);
   gimple *new_stmt = gimple_build_call (new_insnd->decl (), 0);
-  insert_new_call (gsip, new_stmt, stmt);
+  insert_new_call (gsip, orig, new_stmt);
 }
 
 static void
-emit_setcc (gimple_stmt_iterator &gsip, gcall *stmt, tree in,
+emit_setcc (gimple_stmt_iterator &gsip, gcall *orig, tree in,
 	    unsigned mod, unsigned type)
 {
   auto *new_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpsetcc);
@@ -536,7 +540,7 @@ emit_setcc (gimple_stmt_iterator &gsip, gcall *stmt, tree in,
   if (TARGET_XTT_TENSIX_QSR)
     gimple_call_set_arg (new_stmt, new_insnd->mod_arg () + 1,
 			 build_int_cst (unsigned_type_node, type));
-  insert_new_call (gsip, new_stmt, stmt);
+  insert_new_call (gsip, orig, new_stmt);
 }
 
 static unsigned
@@ -579,7 +583,7 @@ expand_cmp_using_sub (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&a
 	  gimple_call_set_arg (lreg_call, 0, reg);
 	  neg1 = make_ssa_name (TREE_TYPE (args[0].get_arg ()));
 	  gimple_call_set_lhs (lreg_call, neg1);
-	  insert_new_call (right, lreg_call, cmp);
+	  insert_new_call (right, cmp, lreg_call);
 
 	  sub_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpmad);
 	  sub_mod = TARGET_XTT_TENSIX_WH ? 0 : SFPMAD_MOD1_BH_COMPL_A;
@@ -615,7 +619,7 @@ expand_cmp_using_sub (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&a
 	  args[0].set_arg (tmp);
 	  gimple_set_lhs (sub_call, tmp);
 	}
-      insert_new_call (right, sub_call, cmp);
+      insert_new_call (right, cmp, sub_call);
     }
 
   if (setcc_op >= 0)
@@ -672,7 +676,7 @@ expand_cmp_using_gtle (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&
       auto type_arg = build_int_cst (unsigned_type_node, gtle_type_map[type]);
       gimple_call_set_arg (call, insnd->mod_arg () + 1, type_arg);
     }
-  insert_new_call (right, call, cmp);
+  insert_new_call (right, cmp, call);
 
   return false;
 }
@@ -900,19 +904,19 @@ expand_logical (call_vec_t &conds, unsigned &ix,
       // is not CC-reg affected.  For neatness prefer inserting at rightmost.
       // Fortunately our cstlreg/nv/concat/split fixups migrate this to the use
       // point so we don't reserve an lreg over the right evaluation.
-      insert_new_call (rhs_leftmost, zero_call, call);
+      insert_new_call (rhs_leftmost, call, zero_call);
 
       auto *one_call = gimple_build_call (readlreg_insnd->decl (), 1,
 					  build_int_cst (unsigned_type_node, CREG_IDX_1));
       auto *one_var = make_ssa_name (type, one_call);
       gimple_call_set_lhs (one_call, one_var);
-      insert_new_call (rightmost, one_call, call);
+      insert_new_call (rightmost, call, one_call);
 
       auto *assign_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpassign_lv);
       auto *assign_call = gimple_build_call (assign_insnd->decl (), 2, zero_var, one_var);
       auto *save_var =  make_ssa_name (type, assign_call);
       gimple_call_set_lhs (assign_call, save_var);
-      insert_new_call (rightmost, assign_call, call);
+      insert_new_call (rightmost, call, assign_call);
 
       emit_pushc (rhs_leftmost, call);
       emit_popc (rightmost, call);
