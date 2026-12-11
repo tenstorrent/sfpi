@@ -98,7 +98,7 @@ if ! $txz_only; then
                     sed -e '/ELF ..-bit /{s/:.*//;p}' -e d | shared_objects | sort -u)
     do
         case $so in
-            /*/ld-linux-*.so*) ;; # loader
+            ld-linux-*.so* | */ld-linux-*.so*) ;; # loader, bare when readelf names it
             linux-vdso.so*) ;;  # kernel vdso
             libc.so*) pkgs+='libc6:glibc' ;; # c library
             libexpat.so*) pkgs+=" libexpat1:expat";;
