@@ -190,7 +190,7 @@ rvtt_insn_data::init (char const *prev_name ATTRIBUTE_UNUSED)
       if (kind == op_t::MOD || kind == op_t::XMOD)
 	{
 	  gcc_checking_assert (first);
-	  //	  gcc_checking_assert (!(kind == op_t::MOD && !ops[ix].mod ()));
+	  gcc_checking_assert (!(kind == op_t::MOD && !ops[ix].mod ()));
 	  flags = flags_t (flags | HAS_MOD);
 	  mod_pos = argno;
 	}
