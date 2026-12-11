@@ -77,11 +77,8 @@ check_function_type (location_t loc, tree type, bool inline_p)
 
 // Check integral arguments passed to CALL, an INSND are within range.
 
-#define CHECK_LATE (1 << 0)
-#define CHECK_EARLY (1 << 1)
-
 static bool
-check_int_args (unsigned check_mask, const rvtt_insn_data *insnd, gcall *call)
+check_int_args (bool is_early, const rvtt_insn_data *insnd, gcall *call)
 {
   bool changed = false;
 
@@ -89,7 +86,7 @@ check_int_args (unsigned check_mask, const rvtt_insn_data *insnd, gcall *call)
     {
       if (info.is_runtime ())
 	continue;
-      if (!(check_mask & (1 << info.is_early ())))
+      if (is_early != info.is_early ())
 	continue;
 
       HOST_WIDE_INT val = 0;
@@ -288,7 +285,8 @@ rewrite_ttreplay_op (gimple_stmt_iterator &gsi, rvtt_insn_data const *insnd, gca
 	  gsi_insert_before (&gsi, reserve_call, GSI_SAME_STMT);
 
 	  // And check it now
-	  check_int_args (CHECK_EARLY | CHECK_LATE, reserve_insnd, reserve_call);
+	  check_int_args (true, reserve_insnd, reserve_call);
+	  check_int_args (false, reserve_insnd, reserve_call);
 	}
     }
 
@@ -316,10 +314,7 @@ check_early (function *fn)
 	if (auto *insnd = rvtt_get_insn_data (*gsi))
 	  {
 	    auto *call = as_a <gcall *> (*gsi);
-
-	    if (insnd->has_imms ()
-		&& insnd->is_expanded ())
-	      changed |= check_int_args (CHECK_EARLY, insnd, call);
+	    changed |= check_int_args (true, insnd, call);
 
 	    for (unsigned argno = 0, limit = gimple_call_num_args (call);
 		 argno != limit; argno++)
@@ -371,9 +366,7 @@ check_late (function *fn)
 	if (auto *insnd = rvtt_get_insn_data (*gsi))
 	  {
 	    auto *call = as_a <gcall *> (*gsi);
-	    unsigned check_mask = CHECK_LATE
-	      | (insnd->has_imms () && insnd->is_expanded () ? 0 : CHECK_EARLY);
-	    changed |= check_int_args (check_mask, insnd, call);
+	    changed |= check_int_args (false, insnd, call);
 
 	    if (insnd->id == rvtt_insn_data::ttreplay_op)
 	      {
