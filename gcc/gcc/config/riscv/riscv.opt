@@ -268,23 +268,23 @@ Emit code to address RAW hazard (Wormhole)
 
 ; Backwards-compatible aliases for the former CPU-specific names.
 mtt-fix-qsrreplay
-Target Alias(mtt-fix-replay)
+Target Alias(mtt-fix-replay) Warn(%<-mtt-fix-qsrreplay%> is deprecated; use %<-mtt-fix-replay%> instead)
 Deprecated in favor of -mtt-fix-replay
 
 mtt-fix-qsrrocc
-Target Alias(mtt-fix-rocc)
+Target Alias(mtt-fix-rocc) Warn(%<-mtt-fix-qsrrocc%> is deprecated; use %<-mtt-fix-rocc%> instead)
 Deprecated in favor of -mtt-fix-rocc
 
 mtt-fix-whfence
-Target Alias(mtt-fix-fence)
+Target Alias(mtt-fix-fence) Warn(%<-mtt-fix-whfence%> is deprecated; use %<-mtt-fix-fence%> instead)
 Deprecated in favor of -mtt-fix-fence
 
 mtt-fix-whbhebreak
-Target Alias(mtt-fix-ebreak)
+Target Alias(mtt-fix-ebreak) Warn(%<-mtt-fix-whbhebreak%> is deprecated; use %<-mtt-fix-ebreak%> instead)
 Deprecated in favor of -mtt-fix-ebreak
 
 mtt-fix-whraw
-Target Alias(mtt-fix-raw)
+Target Alias(mtt-fix-raw) Warn(%<-mtt-fix-whraw%> is deprecated; use %<-mtt-fix-raw%> instead)
 Deprecated in favor of -mtt-fix-raw
 
 mtt-optimize-extend
