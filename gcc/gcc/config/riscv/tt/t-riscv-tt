@@ -3,29 +3,25 @@
 # We tweak genmultilib so there is no '.' multilib -- they're all in named directories.
 MULTILIB_OPTIONS := \
 mcpu=tt-wh/mcpu=tt-bh/mcpu=tt-qsr32/mcpu=tt-qsr64 \
-mabi=ilp32/mabi=lp64 \
+mabi=ilp32/mabi=ilp32f/mabi=lp64 \
 
 # Sadly these don't glob
 MULTILIB_MATCHES := \
 mcpu?tt-wh=mcpu?tt-wh-tensix \
-mcpu?tt-bh=mcpu?tt-bh-tensix \
-mcpu?tt-bh=mcpu?tt-bh-vector \
-mcpu?tt-bh=mcpu?tt-bh-vector-tensix \
-mcpu?tt-qsr32=mcpu?tt-qsr32-tensix \
-mcpu?tt-qsr32=mcpu?tt-qsr32-vector \
-mcpu?tt-qsr32=mcpu?tt-qsr32-vector-tensix \
+mcpu?tt-bh=mcpu?tt-bh-tensix mcpu?tt-bh=mcpu?tt-bh-vector mcpu?tt-bh=mcpu?tt-bh-vector-tensix \
+mcpu?tt-qsr32=mcpu?tt-qsr32-tensix mcpu?tt-qsr32=mcpu?tt-qsr32-vector mcpu?tt-qsr32=mcpu?tt-qsr32-vector-tensix \
 mcpu?tt-qsr64=mcpu?tt-qsr64-rocc \
 
 MULTILIB_REQUIRED := \
 mcpu=tt-wh/mabi=ilp32 \
-mcpu=tt-bh/mabi=ilp32 \
-mcpu=tt-qsr32/mabi=ilp32 \
+mcpu=tt-bh/mabi=ilp32f \
+mcpu=tt-qsr32/mabi=ilp32f \
 mcpu=tt-qsr64/mabi=lp64 \
 
 MULTILIB_OSDIRNAMES := \
 mcpu.tt-wh/mabi.ilp32=!wh-ilp32 \
-mcpu.tt-bh/mabi.ilp32=!bh-ilp32 \
-mcpu.tt-qsr32/mabi.ilp32=!qsr32-ilp32 \
+mcpu.tt-bh/mabi.ilp32f=!bh-ilp32f \
+mcpu.tt-qsr32/mabi.ilp32f=!qsr32-ilp32f \
 mcpu.tt-qsr64/mabi.lp64=!qsr64-lp64 \
 
 MULTILIB_REUSE :=
@@ -39,11 +35,11 @@ RVTT_OBJS := rvtt.o \
 	gimple-rvtt-check.o \
 	gimple-rvtt-combine.o \
 	gimple-rvtt-dce.o \
-	gimple-rvtt-schedule.o \
 	gimple-rvtt-immvar.o \
 	gimple-rvtt-live.o \
 	gimple-rvtt-noval.o \
 	gimple-rvtt-pred.o \
+	gimple-rvtt-schedule.o \
 	gimple-rvtt-synth.o \
 	gimple-rvtt-unspec.o \
 	rtl-rvtt-fix-ebreak.o \
