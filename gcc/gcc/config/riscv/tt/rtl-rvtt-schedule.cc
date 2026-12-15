@@ -405,6 +405,7 @@ transform (function *fn)
 
 		  case CLOBBER:
 		  case SCRATCH:
+		  case USE:
 		    break;
 		  }
 
