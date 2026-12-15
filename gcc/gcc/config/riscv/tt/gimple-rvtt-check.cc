@@ -1,4 +1,4 @@
-/* Pass to issue diagnostics for SFPU operations
+/* Passes to check SFPU operations and prepare SFPU objects
    Copyright (C) 2026 Tenstorrent Inc.
    Originated Nathan Sidwell (nsidwell@tenstorrent.com, nathan@acm.org).
 
@@ -43,6 +43,22 @@ is_sfpu_type (tree type)
 {
   return TREE_CODE (type) == VECTOR_TYPE
     && lookup_attribute ("__xtt_vector", TYPE_ATTRIBUTES (type));
+}
+
+// Does TYPE contain an sfpu vector type?
+
+static bool
+contains_sfpu_type (tree type)
+{
+  type = strip_array_types (type);
+  if (is_sfpu_type (type))
+    return true;
+  if (RECORD_OR_UNION_TYPE_P (type))
+    for (tree field = TYPE_FIELDS (type); field; field = DECL_CHAIN (field))
+      if (TREE_CODE (field) == FIELD_DECL
+	  && contains_sfpu_type (TREE_TYPE (field)))
+	return true;
+  return false;
 }
 
 // We can't pass or return sfpu vector types.  Barf if we are.
@@ -408,6 +424,28 @@ check_late (function *fn)
   return changed ? TODO_update_ssa : 0;
 }
 
+// Clear TREE_READONLY on automatic sfpu objects, so SRA can scalarize them.
+
+static void
+clear_readonly (function *fn)
+{
+  unsigned ix;
+  tree var;
+  FOR_EACH_LOCAL_DECL (fn, ix, var)
+    if (TREE_READONLY (var)
+	&& !is_global_var (var)
+	&& contains_sfpu_type (TREE_TYPE (var)))
+      {
+	if (dump_file)
+	  {
+	    fprintf (dump_file, "Clearing readonly on ");
+	    print_generic_expr (dump_file, var);
+	    fprintf (dump_file, "\n");
+	  }
+	TREE_READONLY (var) = 0;
+      }
+}
+
 namespace {
 
 const pass_data pass_data_rvtt_check_early =
@@ -487,4 +525,45 @@ gimple_opt_pass *
 make_pass_rvtt_check_late (gcc::context *ctxt)
 {
   return new pass_rvtt_check_late (ctxt);
+}
+
+namespace {
+
+const pass_data pass_data_rvtt_clear_readonly =
+{
+  GIMPLE_PASS, /* type */
+  "rvtt_clear_readonly", /* name */
+  OPTGROUP_NONE, /* optinfo_flags */
+  TV_NONE, /* tv_id */
+  PROP_ssa, /* properties_required */
+  0, /* properties_provided */
+  0, /* properties_destroyed */
+  0, /* todo_flags_start */
+  0, /* todo_flags_finish */
+};
+
+class pass_rvtt_clear_readonly : public gimple_opt_pass
+{
+public:
+  pass_rvtt_clear_readonly (gcc::context *ctxt)
+    : gimple_opt_pass (pass_data_rvtt_clear_readonly, ctxt)
+  {}
+
+  virtual bool gate (function *) override
+  {
+    return TARGET_XTT_TENSIX;
+  }
+  virtual unsigned execute (function *fn) override
+  {
+    clear_readonly (fn);
+    return 0;
+  }
+};
+
+} // anon namespace
+
+gimple_opt_pass *
+make_pass_rvtt_clear_readonly (gcc::context *ctxt)
+{
+  return new pass_rvtt_clear_readonly (ctxt);
 }

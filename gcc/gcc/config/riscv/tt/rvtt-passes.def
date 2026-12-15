@@ -19,6 +19,10 @@
    <http://www.gnu.org/licenses/>.  */
 
 // Gimple passes
+
+// Before SRA, which will not scalarize a read-only object that is stored to
+INSERT_PASS_BEFORE (pass_sra_early, 1, pass_rvtt_clear_readonly);
+
 INSERT_PASS_BEFORE (pass_all_optimizations, 1, pass_rvtt_check_early);
 INSERT_PASS_BEFORE (pass_all_optimizations, 1, pass_rvtt_immvar_expand);
 INSERT_PASS_BEFORE (pass_all_optimizations, 1, pass_rvtt_synth_split);
