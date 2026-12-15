@@ -147,6 +147,7 @@ extern rtl_opt_pass *make_pass_rvtt_replay (gcc::context *ctxt);
 extern rtl_opt_pass *make_pass_rvtt_rmext (gcc::context *ctxt);
 extern rtl_opt_pass *make_pass_rvtt_schedule (gcc::context *ctxt);
 extern rtl_opt_pass *make_pass_rvtt_synth_opcode (gcc::context *ctxt);
+extern rtl_opt_pass *make_pass_rvtt_synth_single (gcc::context *ctxt);
 extern rtl_opt_pass *make_pass_rvtt_unspec_prop_rtl (gcc::context *ctxt);
 
 constexpr unsigned int SFPMAD_MOD1_OFFSET_NONE = 0;

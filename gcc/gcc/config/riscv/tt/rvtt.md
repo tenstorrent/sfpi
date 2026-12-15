@@ -532,30 +532,31 @@
   emit_insn (gen_rvtt_sfploadi_lv_int
     (operands[0], mem, opc, enc, insn,
      rvtt_gen_rtx_noval (XTT32SImode),
-     operands[2], operands[3], operands[6]));
+     operands[2], operands[3], operands[6], CONST0_RTX (SImode)));
   DONE;
 })
 
 (define_insn_and_rewrite "rvtt_sfploadi_lv_int"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "X,X,m,m")
-          (match_operand:SI    2 "const_int_operand" "X,X,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "X,X,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "X,X,r,r") ;; insn
-          (match_operand:XTT32SI 5 "noval_operand"   "xn,xn,xn,xn") ;; src (none)
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "reg_or_const_int_or_noval_operand" "n,n,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "X,X,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "X,X,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "X,X,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "X,X,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "noval_operand"   "xn,xn,xn,xn,xn,xn") ;; src (none)
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
+          (match_operand:SI    7 "reg_or_const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
 	  ] UNSPECV_SFPLOADI))
-   (clobber (match_scratch:SI  9 "=X,X,&r,&r"))]
+   (use (match_operand:SI  9 "const_int_operand" "J,J,k01,k01,J,J"))
+   (clobber (match_scratch:SI 10 "=X,X,X,X,&r,&r"))]
   "TARGET_XTT_TENSIX"
   {
     return rvtt_synth::pattern (which_alternative >> 1,
        which_alternative & 1
        ? "SFPLOADI\t%0, %7, %8\t# LV:%6"
        : "SFPLOADI\t%0, %7, %8",
-      operands, true, 9);
+      operands, true, 10);
   }
   "&& GET_CODE (operands[1]) == MEM && !noval_operand (operands[7], GET_MODE (operands[7]))"
   {
@@ -648,7 +649,7 @@
   emit_insn (gen_rvtt_sfpload_lv_int
     (operands[0], mem, opc, enc, insn,
      rvtt_gen_rtx_noval (XTT32SImode),
-     operands[2], imm, operands[6], operands[7]));
+     operands[2], imm, operands[6], operands[7], CONST0_RTX (SImode)));
   DONE;
 })
 
@@ -684,24 +685,25 @@
   emit_insn (gen_rvtt_sfploadsrcs_lv_int
     (operands[0], mem, opc, enc, insn,
      rvtt_gen_rtx_noval (XTT32SImode),
-     operands[2], imm, operands[6], operands[7], operands[8]));
+     operands[2], imm, operands[6], operands[7], operands[8], CONST0_RTX (SImode)));
   DONE;
 })
 
 (define_insn "rvtt_sfpload_lv_int"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r") ;; insn
-          (match_operand:XTT32SI 5 "noval_operand"   "xn,xn,xn,xn") ;; src (none)
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n")
-          (match_operand:SI    9 "const_int_operand" "n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "noval_operand"   "xn,xn,xn,xn,xn,xn") ;; src (none)
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
+          (match_operand:SI    9 "const_int_operand" "n,n,n,n,n,n")
           ] UNSPECV_SFPLOAD))
-   (clobber (match_scratch:SI 10 "=X,X,&r,&r"))]
+   (use (match_operand:SI 10 "const_int_operand" "J,J,k01,k01,J,J"))
+   (clobber (match_scratch:SI 11 "=X,X,X,X,&r,&r"))]
   "TARGET_XTT_TENSIX"
   {
     return rvtt_synth::pattern (which_alternative >> 1,
@@ -710,7 +712,7 @@
          : "SFPLOAD\t%0, %7, %8, %9\t# LV:%6")
       : (TARGET_XTT_TENSIX_QSR ? "SFPLOAD\t%0, %7, %8, %9, 0, 0"
          : "SFPLOAD\t%0, %7, %8, %9"),
-      operands, true, 10);
+      operands, true, 11);
   }
   [(set_attr "type" "tensix")
    (set (attr "xtt_nop_if_after")
@@ -720,27 +722,28 @@
 		      (const_string "none")))])
 
 (define_insn "rvtt_sfploadsrcs_lv_int"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r") ;; insn
-          (match_operand:XTT32SI 5 "noval_operand"   "xn,xn,xn,xn") ;; src (none)
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n")
-          (match_operand:SI    9 "const_int_operand" "n,n,n,n")
-          (match_operand:SI   10 "const_int_operand" "n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "noval_operand"   "xn,xn,xn,xn,xn,xn") ;; src (none)
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
+          (match_operand:SI    9 "const_int_operand" "n,n,n,n,n,n")
+          (match_operand:SI   10 "const_int_operand" "n,n,n,n,n,n")
           ] UNSPECV_SFPLOADSRCS))
-   (clobber (match_scratch:SI 11 "=X,X,&r,&r"))]
+   (use (match_operand:SI 11 "const_int_operand" "J,J,k01,k01,J,J"))
+   (clobber (match_scratch:SI 12 "=X,X,X,X,&r,&r"))]
   "TARGET_XTT_TENSIX_QSR"
   {
     return rvtt_synth::pattern (which_alternative >> 1,
       which_alternative & 1
       ? "SFPLOAD\t%0, %7, %8, %9, 1, %10\t# LV:%6"
       : "SFPLOAD\t%0, %7, %8, %9, 1, %10",
-      operands, true, 11);
+      operands, true, 12);
   }
   [(set_attr "type" "tensix")])
 
@@ -777,29 +780,30 @@
 
   emit_insn (gen_rvtt_sfpstore_int
     (mem, opc, enc, insn,
-     operands[1], imm, operands[5], operands[6]));
+     operands[1], imm, operands[5], operands[6], CONST0_RTX (SImode)));
   DONE;
 })
 
 ;; stores cannot write from L12..L15 due to load macro side loading possibility
 (define_insn "rvtt_sfpstore_int"
   [(unspec_volatile:XTT32SI [
-    (match_operand:SI    0 "mem_or_0_operand"  "J,m")
-    (match_operand:SI    1 "const_int_operand" "J,n") ;; opcode
-    (match_operand:SI    2 "const_int_operand" "J,n") ;; id, src & dst shifts
-    (match_operand:SI    3 "reg_or_0_operand"  "J,r") ;; insn
-    (match_operand:XTT32SI 4 "reg_or_cstlreg_operand" "xrxs,xrxs") ;; src
-    (match_operand:SI    5 "const_int_or_noval_operand" "n,xn") ;; imm
-    (match_operand:SI    6 "const_int_operand" "n,n")
-    (match_operand:SI    7 "const_int_operand" "n,n")
+    (match_operand:SI    0 "mem_or_0_operand"  "J,m,m")
+    (match_operand:SI    1 "const_int_operand" "J,n,n") ;; opcode
+    (match_operand:SI    2 "const_int_operand" "J,n,n") ;; id, src & dst shifts
+    (match_operand:SI    3 "reg_or_0_operand"  "J,r,r") ;; insn
+    (match_operand:XTT32SI 4 "reg_or_cstlreg_operand" "xrxs,xrxs,xrxs") ;; src
+    (match_operand:SI    5 "const_int_or_noval_operand" "n,xn,xn") ;; imm
+    (match_operand:SI    6 "const_int_operand" "n,n,n")
+    (match_operand:SI    7 "const_int_operand" "n,n,n")
     ] UNSPECV_SFPSTORE)
-   (clobber (match_scratch:SI  8 "=X,&r"))]
+   (use (match_operand:SI  8 "const_int_operand" "J,k01,J"))
+   (clobber (match_scratch:SI  9 "=X,X,&r"))]
   "TARGET_XTT_TENSIX"
   {
     return rvtt_synth::pattern (which_alternative,
       TARGET_XTT_TENSIX_QSR ? "SFPSTORE\t%4, %5, %6, %7, 0, 0"
       : "SFPSTORE\t%4, %5, %6, %7",
-      operands, false, 8);
+      operands, false, 9);
   }
   [(set_attr "type" "tensix")])
 
@@ -834,28 +838,29 @@
 
   emit_insn (gen_rvtt_sfpstoresrcs_int
     (mem, opc, enc, insn,
-     operands[1], imm, operands[5], operands[6], operands[7]));
+     operands[1], imm, operands[5], operands[6], operands[7], CONST0_RTX (SImode)));
   DONE;
 })
 
 (define_insn "rvtt_sfpstoresrcs_int"
   [(unspec_volatile:XTT32SI [
-    (match_operand:SI    0 "mem_or_0_operand"  "J,m")
-    (match_operand:SI    1 "const_int_operand" "J,n") ;; opcode
-    (match_operand:SI    2 "const_int_operand" "J,n") ;; id, src & dst shifts
-    (match_operand:SI    3 "reg_or_0_operand"  "J,r") ;; insn
-    (match_operand:XTT32SI 4 "reg_or_cstlreg_operand" "xrxs,xrxs") ;; src
-    (match_operand:SI    5 "const_int_or_noval_operand" "n,xn") ;; imm
-    (match_operand:SI    6 "const_int_operand" "n,n")
-    (match_operand:SI    7 "const_int_operand" "n,n")
-    (match_operand:SI    8 "const_int_operand" "n,n")
+    (match_operand:SI    0 "mem_or_0_operand"  "J,m,m")
+    (match_operand:SI    1 "const_int_operand" "J,n,n") ;; opcode
+    (match_operand:SI    2 "const_int_operand" "J,n,n") ;; id, src & dst shifts
+    (match_operand:SI    3 "reg_or_0_operand"  "J,r,r") ;; insn
+    (match_operand:XTT32SI 4 "reg_or_cstlreg_operand" "xrxs,xrxs,xrxs") ;; src
+    (match_operand:SI    5 "const_int_or_noval_operand" "n,xn,xn") ;; imm
+    (match_operand:SI    6 "const_int_operand" "n,n,n")
+    (match_operand:SI    7 "const_int_operand" "n,n,n")
+    (match_operand:SI    8 "const_int_operand" "n,n,n")
     ] UNSPECV_SFPSTORESRCS)
-   (clobber (match_scratch:SI  9 "=X,&r"))]
+   (use (match_operand:SI  9 "const_int_operand" "J,k01,J"))
+   (clobber (match_scratch:SI 10 "=X,X,&r"))]
   "TARGET_XTT_TENSIX_QSR"
   {
     return rvtt_synth::pattern (which_alternative,
       "SFPSTORE\t%4, %5, %6, %7, 1, %8",
-      operands, false, 9);
+      operands, false, 10);
   }
   [(set_attr "type" "tensix")])
 
@@ -1064,34 +1069,34 @@
 
   emit_insn (gen_rvtt_sfp<rvtt_muliaddi_name>_int_lv
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7]));
+     operands[3], operands[2], imm, operands[7], CONST0_RTX (SImode)));
   DONE;
 })
 
 (define_insn_and_rewrite "rvtt_sfp<rvtt_muliaddi_name>_int_lv"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,J,m,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,J,n,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,J,n,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,J,r,r,r") ;; insn
-          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "0,0,0,0,0,0") ;; src
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_or_omit_operand" "xn,xo,xrxc,xn,xo,xrxc") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,n,xn,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "J,J,J,m,m,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,J,n,n,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,J,n,n,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "J,J,J,r,r,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "0,0,0,0,0,0,0,0,0") ;; src
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_or_omit_operand" "xn,xo,xrxc,xn,xo,xrxc,xn,xo,xrxc") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,n,xn,xn,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n,n,n,n")
           ] rvtt_muliaddi_op))
-   (clobber (match_scratch:SI  9 "=X,X,X,&r,&r,&r"))]
+   (use (match_operand:SI  9 "const_int_operand" "J,J,J,k01,k01,k01,J,J,J"))
+   (clobber (match_scratch:SI 10 "=X,X,X,X,X,X,&r,&r,&r"))]
   "TARGET_XTT_TENSIX"
   {
     int which = which_alternative;
     bool dyn = which >= 3;
-    if (dyn)
-      which -= 3;
+    which %= 3;
     return rvtt_synth::pattern (dyn,
         which == 0 ? "SFP<rvtt_muliaddi_insn>\t%0, %7, %8" :
         which == 1 ? "SFP<rvtt_muliaddi_insn>\t%0, %7, %8\t# LV:%5" :
         "#",
-        operands, true, 9);
+        operands, true, 10);
   }
   "&& !noval_or_omit_operand (operands[6], GET_MODE (operands[6]))"
   {
@@ -1213,30 +1218,31 @@
 
   emit_insn (gen_rvtt_sfpiadd_i_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7]));
+     operands[3], operands[2], imm, operands[7], CONST0_RTX (SImode)));
   DONE;
 })
 
 (define_insn_and_split "rvtt_sfpiadd_i_lv_int"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r") ;; insn
-          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc") ;; src
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc,xrxc,xrxc") ;; src
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
           ] UNSPECV_SFPIADD))
-   (clobber (match_scratch:SI  9 "=X,X,&r,&r"))]
+   (use (match_operand:SI  9 "const_int_operand" "J,J,k01,k01,J,J"))
+   (clobber (match_scratch:SI 10 "=X,X,X,X,&r,&r"))]
   "TARGET_XTT_TENSIX"
   {
     return rvtt_synth::pattern (which_alternative >> 1,
       which_alternative & 1
       ? "SFPIADD\t%0, %5, %7, %8\t# LV:%6"
       : "SFPIADD\t%0, %5, %7, %8",
-      operands, true, 9);
+      operands, true, 10);
   }
   "&& TARGET_XTT_TENSIX_QSR
    && find_reg_note (insn, REG_UNUSED, operands[0])"
@@ -1251,27 +1257,28 @@
       }
     emit_insn (gen_rvtt_sfpiadd_i_nv
       (operands[1], opcode, operands[3], operands[4], operands[5],
-       operands[7], operands[8]));
+       operands[7], operands[8], operands[9]));
     DONE;
   }
   [(set_attr "type" "tensix")])
 
 (define_insn "rvtt_sfpiadd_i_nv"
   [(unspec_volatile:XTT32SI [
-     (match_operand:SI    0 "mem_or_0_operand"  "J,m")
-     (match_operand:SI    1 "const_int_operand" "J,n") ;; opcode
-     (match_operand:SI    2 "const_int_operand" "J,n") ;; id, src & dst shifts
-     (match_operand:SI    3 "reg_or_0_operand"  "J,r") ;; insn
-     (match_operand:XTT32SI 4 "reg_or_cstlreg_operand" "xrxc,xrxc") ;; src
-     (match_operand:SI    5 "const_int_or_noval_operand" "n,xn") ;; imm
-     (match_operand:SI    6 "const_int_operand" "n,n")
+     (match_operand:SI    0 "mem_or_0_operand"  "J,m,m")
+     (match_operand:SI    1 "const_int_operand" "J,n,n") ;; opcode
+     (match_operand:SI    2 "const_int_operand" "J,n,n") ;; id, src & dst shifts
+     (match_operand:SI    3 "reg_or_0_operand"  "J,r,r") ;; insn
+     (match_operand:XTT32SI 4 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc") ;; src
+     (match_operand:SI    5 "const_int_or_noval_operand" "n,xn,xn") ;; imm
+     (match_operand:SI    6 "const_int_operand" "n,n,n")
      ] UNSPECV_SFPIADD)
-   (clobber (match_scratch:SI  7 "=X,&r"))]
+   (use (match_operand:SI  7 "const_int_operand" "J,k01,J"))
+   (clobber (match_scratch:SI  8 "=X,X,&r"))]
   "TARGET_XTT_TENSIX_QSR"
   {
     return rvtt_synth::pattern (which_alternative,
       "SFPIADD\tL8, %4, %5, %6",
-      operands, false, 7);
+      operands, false, 8);
   }
   [(set_attr "type" "tensix")])
 
@@ -1447,30 +1454,31 @@
 
   emit_insn (gen_rvtt_sfpset<rvtt_set_name>_i_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7]));
+     operands[3], operands[2], imm, operands[7], CONST0_RTX (SImode)));
   DONE;
 })
 
 (define_insn "rvtt_sfpset<rvtt_set_name>_i_lv_int"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r") ;; insn
-          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc") ;; src
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc,xrxc,xrxc") ;; src
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
           ] rvtt_set_op))
-   (clobber (match_scratch:SI  9 "=X,X,&r,&r"))]
+   (use (match_operand:SI  9 "const_int_operand" "J,J,k01,k01,J,J"))
+   (clobber (match_scratch:SI 10 "=X,X,X,X,&r,&r"))]
   "TARGET_XTT_TENSIX"
   {
     return rvtt_synth::pattern (which_alternative >> 1,
       which_alternative & 1
       ? "SFPSET<rvtt_set_insn>\t%0, %5, %7, %8\t# LV:%6"
       : "SFPSET<rvtt_set_insn>\t%0, %5, %7, %8",
-      operands, true, 9);
+      operands, true, 10);
   }
   [(set_attr "type" "tensix")])
 
@@ -1696,7 +1704,7 @@
   emit_insn (gen_rvtt_sfpshft_i_lv_int
     (operands[0], mem, opc, enc, insn,
      operands[3], operands[2], imm,
-     operands[7]));
+     operands[7], CONST0_RTX (SImode)));
   DONE;
 })
 
@@ -1713,56 +1721,58 @@
             (match_operand:SI    7 "const_int_or_noval_operand") ;; imm
             (match_operand:SI    8 "const_int_operand")
             ] UNSPECV_SFPSHFT))
-       (clobber (match_scratch:SI  9))])]
+       (use (match_operand:SI  9 "const_int_operand"))
+       (clobber (match_scratch:SI 10))])]
   "TARGET_XTT_TENSIX")
 
 (define_insn "*rvtt_sfpshft_i_lv_3op"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand" "J,J,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand" "J,J,r,r")  ;; insn
-          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc") ;; src
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand" "J,J,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand" "J,J,r,r,r,r")  ;; insn
+          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc,xrxc,xrxc") ;; src
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
 	  ] UNSPECV_SFPSHFT))
-   (clobber (match_scratch:SI  9 "=X,X,&r,&r"))]
+   (use (match_operand:SI  9 "const_int_operand" "J,J,k01,k01,J,J"))
+   (clobber (match_scratch:SI 10 "=X,X,X,X,&r,&r"))]
   "TARGET_XTT_TENSIX_BH_QSR"
   {
     return rvtt_synth::pattern (which_alternative >> 1,
       which_alternative & 1
       ? "SFPSHFT\t%0, %5, %7, %8\t# LV:%6"
       : "SFPSHFT\t%0, %5, %7, %8",
-      operands, true, 9);
+      operands, true, 10);
   }
   [(set_attr "type" "tensix")])
 
 (define_insn_and_rewrite "*rvtt_sfpshft_i_lv_2op"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,J,m,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,J,n,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,J,n,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,J,r,r,r") ;; insn
-          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "0,0,0,0,0,0") ;; src
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_or_omit_operand" "xn,xo,xrxc,xn,xo,xrxc") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,n,xn,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "J,J,J,m,m,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,J,n,n,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,J,n,n,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "J,J,J,r,r,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "0,0,0,0,0,0,0,0,0") ;; src
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_or_omit_operand" "xn,xo,xrxc,xn,xo,xrxc,xn,xo,xrxc") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,n,xn,xn,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n,n,n,n")
 	  ] UNSPECV_SFPSHFT))
-   (clobber (match_scratch:SI  9 "=X,X,X,&r,&r,&r"))]
+   (use (match_operand:SI  9 "const_int_operand" "J,J,J,k01,k01,k01,J,J,J"))
+   (clobber (match_scratch:SI 10 "=X,X,X,X,X,X,&r,&r,&r"))]
   "TARGET_XTT_TENSIX_WH"
   {
     int which = which_alternative;
     bool dyn = which >= 3;
-    if (dyn)
-      which -= 3;
+    which %= 3;
     return rvtt_synth::pattern (dyn,
       which == 0 ? "SFPSHFT\t%0, L0, %7, %8" :
       which == 1 ? "SFPSHFT\t%0, L0, %7, %8\t# LV:%5" :
       "#",
-      operands, true, 9);
+      operands, true, 10);
   }
   "&& !noval_or_omit_operand (operands[6], GET_MODE (operands[6]))"
   {
@@ -1848,30 +1858,31 @@
 
   emit_insn (gen_rvtt_sfpdivp2_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7]));
+     operands[3], operands[2], imm, operands[7], CONST0_RTX (SImode)));
   DONE;
 })
 
 (define_insn "rvtt_sfpdivp2_lv_int"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r") ;; insn
-          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc") ;; src
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc,xrxc,xrxc") ;; src
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
 	  ] UNSPECV_SFPDIVP2))
-   (clobber (match_scratch:SI  9 "=X,X,&r,&r"))]
+   (use (match_operand:SI  9 "const_int_operand" "J,J,k01,k01,J,J"))
+   (clobber (match_scratch:SI 10 "=X,X,X,X,&r,&r"))]
   "TARGET_XTT_TENSIX"
   {
     return rvtt_synth::pattern (which_alternative >> 1,
       which_alternative & 1
       ? "SFPDIVP2\t%0, %5, %7, %8\t# LV:%6"
       : "SFPDIVP2\t%0, %5, %7, %8",
-      operands, true, 9);
+      operands, true, 10);
   }
   [(set_attr "type" "tensix")])
 
@@ -1997,31 +2008,32 @@
 
   emit_insn (gen_rvtt_sfpstochrnd_descale_i_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7], operands[8]));
+     operands[3], operands[2], imm, operands[7], operands[8], CONST0_RTX (SImode)));
   DONE;
 })
 
 (define_insn "rvtt_sfpstochrnd_descale_i_lv_int"
-  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr")
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r") ;; insn
-          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc") ;; src
-          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn") ;; imm
-          (match_operand:SI    8 "const_int_operand" "n,n,n,n")
-          (match_operand:SI    9 "const_int_operand" "n,n,n,n")
+          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "J,J,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "J,J,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r,r,r") ;; insn
+          (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc,xrxc,xrxc") ;; src
+          (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
+          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
+          (match_operand:SI    9 "const_int_operand" "n,n,n,n,n,n")
 	  ] UNSPECV_SFPSTOCHRND))
-   (clobber (match_scratch:SI 10 "=X,X,&r,&r"))]
+   (use (match_operand:SI 10 "const_int_operand" "J,J,k01,k01,J,J"))
+   (clobber (match_scratch:SI 11 "=X,X,X,X,&r,&r"))]
   "TARGET_XTT_TENSIX"
   {
     return rvtt_synth::pattern (which_alternative >> 1,
       which_alternative & 1
       ? "SFPSTOCHRND\t%0, L9, %5, %7, %8, %9\t# LV:%6"
       : "SFPSTOCHRND\t%0, L9, %5, %7, %8, %9",
-      operands, true, 10);
+      operands, true, 11);
   }
   [(set_attr "type" "tensix")
    (set_attr "xtt_nop_if_after" "swap_wh")])
@@ -2175,7 +2187,7 @@
     rvtt_gen_rtx_noval (XTT32SImode),
     rvtt_gen_rtx_noval (XTT32SImode),
     GEN_INT (REGNO (operands[0]) - SFPU_REG_FIRST),
-    GEN_INT (SFPLOADI_MOD0_USHORT)));
+    GEN_INT (SFPLOADI_MOD0_USHORT), CONST0_RTX (SImode)));
   emit_insn (gen_rvtt_sfplutfp32_3r_split
     (operands[0], operands[1], operands[2], operands[3],
      operands[4], operands[5], operands[6]));

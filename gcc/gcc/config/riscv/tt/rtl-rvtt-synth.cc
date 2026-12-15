@@ -271,3 +271,108 @@ make_pass_rvtt_synth_opcode (gcc::context *ctxt)
 {
   return new pass_rvtt_synth_opcode (ctxt);
 }
+
+// Mark the dynamic insns that are unique to a specific synth id.
+// The RA will know a clobber is not needed
+
+static void
+mark_singles (function *fn)
+{
+  std::vector<rtx_insn *> singles;
+  basic_block bb;
+
+  FOR_EACH_BB_FN (bb, fn)
+    {
+      rtx_insn *insn;
+
+      FOR_BB_INSNS (bb, insn)
+	{
+	  if (!NONJUMP_INSN_P (insn))
+	    continue;
+
+	  rtx pat = PATTERN (insn);
+	  if (GET_CODE (pat) != PARALLEL)
+	    continue;
+	  rtx unspec = XVECEXP (pat, 0, 0);
+	  if (GET_CODE (unspec) == SET)
+	    unspec = SET_SRC (unspec);
+	  if (GET_CODE (unspec) != UNSPEC_VOLATILE)
+	    continue;
+	  if (!MEM_P (XVECEXP (unspec, 0, rvtt_synth::IX_mem)))
+	    continue;
+
+	  if (recog_memoized (insn) == CODE_FOR_rvtt_ttinsn_int)
+	    // Has a mem, but no synth encoding.
+	    continue;
+
+	  if (GET_CODE (XVECEXP (pat, 0, 1)) != USE)
+	    continue;
+	  unsigned id
+	    = rvtt_synth (INTVAL (XVECEXP (unspec, 0, rvtt_synth::IX_encode))).id ();
+	  if (singles.size () <= id)
+	    singles.resize (id + 1, nullptr);
+
+	  auto &slot = singles[id];
+	  slot = slot ? reinterpret_cast <rtx_insn *> (1) : insn;
+	}
+    }
+
+  // Mark each single-use synth insn by setting its USE operand to 1.
+  auto one = GEN_INT (1);
+  for (unsigned ix = 0; ix != singles.size (); ix++)
+    {
+      auto insn = singles[ix];
+      if (insn && insn != reinterpret_cast <rtx_insn *> (1))
+	{
+	  rtx pat = PATTERN (insn);
+	  rtx use = XVECEXP (pat, 0, 1);
+	  XEXP (use, 0) = one;
+	  if (dump_file)
+	    {
+	      fprintf (dump_file, "[%u] is single synth ", ix);
+	      dump_insn_slim (dump_file, insn);
+	    }
+	}
+    }
+}
+
+namespace {
+
+const pass_data pass_data_rvtt_synth_single =
+{
+  RTL_PASS, /* type */
+  "rvtt_synth_single", /* name */
+  OPTGROUP_NONE, /* optinfo_flags */
+  TV_NONE, /* tv_id */
+  0, /* properties_required */
+  0, /* properties_provided */
+  0, /* properties_destroyed */
+  0, /* todo_flags_start */
+  0, /* todo_flags_finish */
+};
+
+class pass_rvtt_synth_single : public rtl_opt_pass
+{
+public:
+  pass_rvtt_synth_single (gcc::context *ctxt)
+    : rtl_opt_pass (pass_data_rvtt_synth_single, ctxt)
+  {}
+
+  virtual bool gate (function *) override
+  {
+    return TARGET_XTT_TENSIX;
+  }
+  virtual unsigned execute (function *fn) override
+  {
+    mark_singles (fn);
+    return 0;
+  }
+};
+
+}
+
+rtl_opt_pass *
+make_pass_rvtt_synth_single (gcc::context *ctxt)
+{
+  return new pass_rvtt_synth_single (ctxt);
+}
