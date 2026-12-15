@@ -190,7 +190,7 @@ jobs:
     name: Publish to Cloudsmith
     needs: release
     if: ${{inputs.publish != 'none'}}
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write # Cloudsmith and Cycode sign-in with OIDC
@@ -205,12 +205,27 @@ jobs:
         shell: bash
         env:
           PUBLISH: ${{inputs.publish}}
+          TAG: ${{inputs.tag}}
         run: |
-          source pkg/sfpi-version
-          echo "Version: $sfpi_version, target: $PUBLISH"
-          if [[ $PUBLISH = main && ! $sfpi_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version $sfpi_version has a suffix. Publish it to testing, not main."
+          version=$(sed -n "s/^sfpi_version='\\([^']*\\)'\$/\\1/p" pkg/sfpi-version)
+          if [[ ! $version =~ ^[0-9A-Za-z][0-9A-Za-z._+~-]*$ ]]; then
+            echo "::error::Cannot read a valid sfpi_version from pkg/sfpi-version"
             exit 1
+          fi
+          echo "Version: $version, tag: ${TAG:-none}, target: $PUBLISH"
+          if [[ $PUBLISH = main ]]; then
+            if [[ -z $TAG ]]; then
+              echo "::error::Publishing to main needs the tag input. Set tag to the release version."
+              exit 1
+            fi
+            if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Version $version is not X.Y.Z. Publish it to testing, not main."
+              exit 1
+            fi
+            if [[ $version != "$TAG" ]]; then
+              echo "::error::Built version $version is not the tag $TAG. Do not publish it to main."
+              exit 1
+            fi
           fi
           ls -l pkg/*.deb pkg/*.rpm
       - name: Install tools for the scan
@@ -230,5 +245,8 @@ jobs:
           repository: ${{inputs.publish}}
           deb-distributions: any-distro/any-version
           rpm-distributions: any-distro/any-version
-          service-account: gha-sfpi # to confirm
+          # In testing, a new build of the same version replaces the old one.
+          republish: ${{inputs.publish == 'testing'}}
+          sync-timeout-seconds: 1800
+          service-account: tt-github-action
           cycode-client-id: ${{vars.CYCODE_CLIENT_ID}}
