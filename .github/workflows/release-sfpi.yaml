@@ -20,6 +20,16 @@ on:
         description: Enable checking
         type: boolean
         default: false
+      publish:
+        description: >-
+          Publish the .deb and .rpm packages to Cloudsmith after a secrets scan.
+          main is for final releases (X.Y.Z), testing is for release candidates
+        type: choice
+        options:
+          - none
+          - testing
+          - main
+        default: none
 
 run-name: ${{inputs.tag && 'Release' || 'Development'}} ${{inputs.tag || github.ref}}
 jobs:
@@ -175,3 +185,50 @@ jobs:
             build-*
             tests-*
             config-*
+
+  publish:
+    name: Publish to Cloudsmith
+    needs: release
+    if: ${{inputs.publish != 'none'}}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write # Cloudsmith and Cycode sign-in with OIDC
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          path: pkg
+          pattern: SFPI-*-packages
+          merge-multiple: true
+      - name: Check the version
+        shell: bash
+        env:
+          PUBLISH: ${{inputs.publish}}
+        run: |
+          source pkg/sfpi-version
+          echo "Version: $sfpi_version, target: $PUBLISH"
+          if [[ $PUBLISH = main && ! $sfpi_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version $sfpi_version has a suffix. Publish it to testing, not main."
+            exit 1
+          fi
+          ls -l pkg/*.deb pkg/*.rpm
+      - name: Install tools for the scan
+        shell: bash
+        run: |
+          if ! command -v rpm2cpio >/dev/null || ! command -v rpm >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq rpm
+          fi
+      # Do not merge before the release package-publish-v1.0.0 exists.
+      - name: Scan and publish
+        uses: tenstorrent/.github/actions/package-publish@package-publish-v1.0.0
+        with:
+          files: |
+            pkg/*.deb
+            pkg/*.rpm
+          repository: ${{inputs.publish}}
+          deb-distributions: any-distro/any-version
+          rpm-distributions: any-distro/any-version
+          service-account: gha-sfpi # to confirm
+          cycode-client-id: ${{vars.CYCODE_CLIENT_ID}}
