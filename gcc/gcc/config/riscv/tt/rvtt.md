@@ -1534,7 +1534,7 @@
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr")
         (unspec_volatile:XTT32SI [
 	  (match_operand:XTT32SI 1 "reg_or_cstlreg_or_noval_or_omit_operand" "xn,xo,xrxc")
-	  (match_operand:XTT32SI 2 "reg_or_cstlreg_operand" "0,0,0")
+	  (match_operand:XTT32SI 2 "reg_or_cstlreg_operand" "%0,0,0")
           (match_operand:XTT32SI 3 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc")
 	  ] rvtt_logical_op))]
   "<rvtt_logical_op> == UNSPECV_SFPXOR
