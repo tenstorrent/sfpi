@@ -730,6 +730,35 @@ immload_combine (gimple_stmt_iterator gsi, const rvtt_insn_data *call_insnd,
   return arg_info.get_def ();
 }
 
+static bool
+maybe_remove_src (gcall *call, bool single = false)
+{
+  bool any = false;
+  while (call
+	 && (!gimple_call_lhs (call)
+	     || has_zero_uses (gimple_call_lhs (call))))
+    {
+      if (dump_file)
+	{
+	  if (single)
+	    fprintf (dump_file, "\n");
+	  single = false;
+	  fprintf (dump_file, "deleting:\n");
+	  print_gimple_stmt (dump_file, call, 2);
+	}
+      auto gsi = gsi_for_stmt (call);
+      auto *insnd = rvtt_get_insn_data (call);
+      if (insnd->is_live ())
+	call = as_a <gcall *> (SSA_NAME_DEF_STMT (gimple_call_arg (call, insnd->live_arg ())));
+      else
+	call = nullptr;
+      gsi_remove (&gsi, true);
+      any = true;
+    }
+
+  return any;
+}
+
 namespace {
 
 const pass_data pass_data_rvtt_immvar_expand =
@@ -953,29 +982,29 @@ public:
 	   !gsi_end_p (gsi);)
 	{
 	  if (auto *insnd = rvtt_get_insn_data (*gsi))
-	    if (auto *scalar = insnd->get_scalar ())
-	      if (auto *def_call
-		  = immload_combine (gsi, insnd, as_a <gcall *> (*gsi), scalar))
-		{
-		  unlink_stmt_vdef (*gsi);
-		  gsi_remove (&gsi, true);
-		  // We run independet of DCE, so remove the defining insn if
-		  // it has no other uses.
-		  if (has_zero_uses (gimple_call_lhs (def_call)))
-		    {
-		      if (dump_file)
-			{
-			  fprintf (dump_file, "deleting:\n");
-			  print_gimple_stmt (dump_file, def_call, 2);
-			}
-		      auto gsi = gsi_for_stmt (def_call);
-		      gsi_remove (&gsi, true);
-		    }
+	    {
+	      if (auto *scalar = insnd->get_scalar ())
+		if (auto *def_call
+		    = immload_combine (gsi, insnd, as_a <gcall *> (*gsi), scalar))
+		  {
+		    unlink_stmt_vdef (*gsi);
+		    gsi_remove (&gsi, true);
+		    // We run independet of DCE, so remove the defining insn if
+		    // it has no other uses.
+		    maybe_remove_src (def_call);
+		    if (dump_file)
+		      fprintf (dump_file, "\n");
+		    changed = true;
+		    continue;
+		  }
+
+	      if (insnd->id == rvtt_insn_data::sfploadi
+		  || insnd->id == rvtt_insn_data::sfploadi_lv
+		  || insnd->id == rvtt_insn_data::sfpreadlreg)
+		if (maybe_remove_src (as_a <gcall *> (*gsi), true))
 		  if (dump_file)
 		    fprintf (dump_file, "\n");
-		  changed = true;
-		  continue;
-		}
+	    }
 
 	  gsi_next (&gsi);
 	}
