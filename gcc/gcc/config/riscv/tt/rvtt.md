@@ -1530,7 +1530,7 @@
     DONE;
   })
 
-(define_insn_and_rewrite "rvtt_sfp<rvtt_logical_name>_lv_2op"
+(define_insn_and_split "rvtt_sfp<rvtt_logical_name>_lv_2op"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr")
         (unspec_volatile:XTT32SI [
 	  (match_operand:XTT32SI 1 "reg_or_cstlreg_or_noval_or_omit_operand" "xn,xo,xrxc")
@@ -1540,13 +1540,34 @@
   "<rvtt_logical_op> == UNSPECV_SFPXOR
    || TARGET_XTT_TENSIX_WH || TARGET_XTT_TENSIX_QSR"
   "@
-   SFP<rvtt_logical_insn>\t%0, %3
+   #
    SFP<rvtt_logical_insn>\t%0, %3\t# LV:%2
    #"
-  "&& !noval_or_omit_operand (operands[1], GET_MODE (operands[1]))"
+  "&& !omit_operand (operands[1], GET_MODE (operands[1]))"
+  [(const_int 0)]
   {
-    rvtt_merge_lv_src (&operands[1], &operands[2], &operands[3]);
+    rtx new_insn = nullptr;
+    if (noval_operand (operands[1], GET_MODE (operands[1])))
+      new_insn = gen_rvtt_sfp<rvtt_logical_name>_2op (operands[0], operands[2], operands[3]);
+    else
+      {
+        rvtt_merge_lv_src (&operands[1], &operands[2], &operands[3]);
+        new_insn = gen_rvtt_sfp<rvtt_logical_name>_lv_2op (operands[0], operands[1], operands[2], operands[3]);
+      }
+    emit_insn (new_insn);
+    DONE;
   }
+  [(set_attr "type" "tensix")])
+
+(define_insn "rvtt_sfp<rvtt_logical_name>_2op"
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
+        (unspec_volatile:XTT32SI [
+	  (match_operand:XTT32SI 1 "reg_or_cstlreg_operand" "%0")
+          (match_operand:XTT32SI 2 "reg_or_cstlreg_operand" "xrxc")
+	  ] rvtt_logical_op))]
+  "<rvtt_logical_op> == UNSPECV_SFPXOR
+   || TARGET_XTT_TENSIX_WH || TARGET_XTT_TENSIX_QSR"
+  "SFP<rvtt_logical_insn>\t%0, %2"
   [(set_attr "type" "tensix")])
 
 (define_insn "rvtt_sfp<rvtt_logical_name>_lv_bh"
