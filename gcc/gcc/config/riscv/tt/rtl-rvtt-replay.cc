@@ -232,6 +232,9 @@ scan_insns (std::vector<replay_info> &info, basic_block bb)
 		gcc_assert (!(type & REPLAY_reserve));
 		shadow = span.end - span.begin;
 	      }
+	    if (!(type & REPLAY_reserve))
+	      // A sequence cannot span an explicit replay (nor its shadow).
+	      may_continue = false;
 	    continue;
 	  }
 
