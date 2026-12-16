@@ -184,7 +184,7 @@
   // expands to up to 2 adds
   rtx sum = operands[1];
   for (unsigned ix = 2; ix != 4; ix++)
-    if (operands[ix] != CONST0_RTX(SImode))
+    if (operands[ix] != const0_rtx)
       {
         rtx tmp = gen_reg_rtx (SImode);
         emit_insn (gen_addsi3 (tmp, sum, operands[ix]));
@@ -512,10 +512,10 @@
 	  ] UNSPECV_SFPLOADI))]
   "TARGET_XTT_TENSIX"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   if (!CONST_INT_P (operands[3]))
     {
       mem = gen_rtx_MEM (SImode, operands[1]);
@@ -532,7 +532,7 @@
   emit_insn (gen_rvtt_sfploadi_lv_int
     (operands[0], mem, opc, enc, insn,
      rvtt_gen_rtx_noval (XTT32SImode),
-     operands[2], operands[3], operands[6], CONST0_RTX (SImode)));
+     operands[2], operands[3], operands[6], const0_rtx));
   DONE;
 })
 
@@ -562,10 +562,10 @@
   {
     if (CONST_INT_P (operands[7]))
       {
-        operands[1] = CONST0_RTX (SImode);
-	operands[2] = CONST0_RTX (SImode);
-	operands[3] = CONST0_RTX (SImode);
-	operands[4] = CONST0_RTX (SImode);
+        operands[1] = const0_rtx;
+	operands[2] = const0_rtx;
+	operands[3] = const0_rtx;
+	operands[4] = const0_rtx;
       }
     else
       operands[7] = rvtt_gen_rtx_noval (GET_MODE (operands[7]));
@@ -627,10 +627,10 @@
 	  ] UNSPECV_SFPLOAD))]
   "TARGET_XTT_TENSIX"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[3];
   if (!CONST_INT_P (imm))
     {
@@ -649,7 +649,7 @@
   emit_insn (gen_rvtt_sfpload_lv_int
     (operands[0], mem, opc, enc, insn,
      rvtt_gen_rtx_noval (XTT32SImode),
-     operands[2], imm, operands[6], operands[7], CONST0_RTX (SImode)));
+     operands[2], imm, operands[6], operands[7], const0_rtx));
   DONE;
 })
 
@@ -667,10 +667,10 @@
 	  ] UNSPECV_SFPLOADSRCS))]
   "TARGET_XTT_TENSIX_QSR"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[3];
   if (!CONST_INT_P (imm))
     {
@@ -685,7 +685,7 @@
   emit_insn (gen_rvtt_sfploadsrcs_lv_int
     (operands[0], mem, opc, enc, insn,
      rvtt_gen_rtx_noval (XTT32SImode),
-     operands[2], imm, operands[6], operands[7], operands[8], CONST0_RTX (SImode)));
+     operands[2], imm, operands[6], operands[7], operands[8], const0_rtx));
   DONE;
 })
 
@@ -759,10 +759,10 @@
      ] UNSPECV_SFPSTORE)]
   "TARGET_XTT_TENSIX"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[2];
   if (!CONST_INT_P (imm))
     {
@@ -780,7 +780,7 @@
 
   emit_insn (gen_rvtt_sfpstore_int
     (mem, opc, enc, insn,
-     operands[1], imm, operands[5], operands[6], CONST0_RTX (SImode)));
+     operands[1], imm, operands[5], operands[6], const0_rtx));
   DONE;
 })
 
@@ -820,10 +820,10 @@
      ] UNSPECV_SFPSTORESRCS)]
   "TARGET_XTT_TENSIX_QSR"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[2];
   if (!CONST_INT_P (imm))
     {
@@ -838,7 +838,7 @@
 
   emit_insn (gen_rvtt_sfpstoresrcs_int
     (mem, opc, enc, insn,
-     operands[1], imm, operands[5], operands[6], operands[7], CONST0_RTX (SImode)));
+     operands[1], imm, operands[5], operands[6], operands[7], const0_rtx));
   DONE;
 })
 
@@ -872,7 +872,7 @@
   "TARGET_XTT_TENSIX_WH_BH"
   {
     emit_insn (gen_rvtt_sfpsetcc
-      (operands[0], operands[1], CONST0_RTX (SImode)));
+      (operands[0], operands[1], const0_rtx));
     DONE;
   })
 
@@ -1048,10 +1048,10 @@
 	  ] rvtt_muliaddi_op))]
   "TARGET_XTT_TENSIX"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[4];
   if (!CONST_INT_P (imm))
     {
@@ -1069,7 +1069,7 @@
 
   emit_insn (gen_rvtt_sfp<rvtt_muliaddi_name>_int_lv
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7], CONST0_RTX (SImode)));
+     operands[3], operands[2], imm, operands[7], const0_rtx));
   DONE;
 })
 
@@ -1197,10 +1197,10 @@
   "TARGET_XTT_TENSIX"
 {
   operands[7] = GEN_INT (INTVAL (operands[7]) | SFPIADD_MOD1_ARG_IMM);
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[4];
   if (!CONST_INT_P (imm))
     {
@@ -1218,7 +1218,7 @@
 
   emit_insn (gen_rvtt_sfpiadd_i_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7], CONST0_RTX (SImode)));
+     operands[3], operands[2], imm, operands[7], const0_rtx));
   DONE;
 })
 
@@ -1249,7 +1249,7 @@
   [(const_int 0)]
   {
     rtx opcode = operands[2];
-    if (operands[1] != CONST0_RTX (SImode))
+    if (operands[1] != const0_rtx)
       {
         // Bake L8 as the dst reg here
         auto enc = rvtt_synth (INTVAL (operands[3]));
@@ -1430,10 +1430,10 @@
   "TARGET_XTT_TENSIX"
 {
   operands[7] = GEN_INT (INTVAL (operands[7]) | SFPSET<rvtt_set_insn>_MOD1_IMM);
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[4];
   if (!CONST_INT_P (imm))
     {
@@ -1454,7 +1454,7 @@
 
   emit_insn (gen_rvtt_sfpset<rvtt_set_name>_i_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7], CONST0_RTX (SImode)));
+     operands[3], operands[2], imm, operands[7], const0_rtx));
   DONE;
 })
 
@@ -1701,10 +1701,10 @@
       | (TARGET_XTT_TENSIX_BH_QSR ? SFPSHFT_MOD1_SRC_LREG_C : 0);
   operands[7] = GEN_INT (INTVAL (operands[7]) | mod);
 
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[4];
   if (!CONST_INT_P (imm))
     {
@@ -1725,7 +1725,7 @@
   emit_insn (gen_rvtt_sfpshft_i_lv_int
     (operands[0], mem, opc, enc, insn,
      operands[3], operands[2], imm,
-     operands[7], CONST0_RTX (SImode)));
+     operands[7], const0_rtx));
   DONE;
 })
 
@@ -1858,10 +1858,10 @@
 	  ] UNSPECV_SFPDIVP2))]
   "TARGET_XTT_TENSIX"
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[4];
   if (!CONST_INT_P (imm))
     {
@@ -1879,7 +1879,7 @@
 
   emit_insn (gen_rvtt_sfpdivp2_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7], CONST0_RTX (SImode)));
+     operands[3], operands[2], imm, operands[7], const0_rtx));
   DONE;
 })
 
@@ -2005,10 +2005,10 @@
 {
   operands[7] = GEN_INT (INTVAL (operands[7]) | SFPSTOCHRND_MOD1_IMM8);
 
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[4];
   if (!CONST_INT_P (imm))
     {
@@ -2029,7 +2029,7 @@
 
   emit_insn (gen_rvtt_sfpstochrnd_descale_i_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7], operands[8], CONST0_RTX (SImode)));
+     operands[3], operands[2], imm, operands[7], operands[8], const0_rtx));
   DONE;
 })
 
@@ -2106,10 +2106,10 @@
   "TARGET_XTT_TENSIX"
 {
   operands[4] = GEN_INT (INTVAL (operands[4]) | SFPCONFIG_MOD1_ARG_IMM);
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   auto imm = operands[1];
   if (!CONST_INT_P (imm))
     {
@@ -2204,11 +2204,11 @@
   // The dst register is determined by the value in L7,
   // so we need to emit a loadi to L7 first. How pleasant.
   emit_insn (gen_rvtt_sfploadi_lv_int
-    (operands[6], CONST0_RTX (SImode), CONST0_RTX (SImode), CONST0_RTX (SImode), CONST0_RTX (SImode),
+    (operands[6], const0_rtx, const0_rtx, const0_rtx, const0_rtx,
     rvtt_gen_rtx_noval (XTT32SImode),
     rvtt_gen_rtx_noval (XTT32SImode),
     GEN_INT (REGNO (operands[0]) - SFPU_REG_FIRST),
-    GEN_INT (SFPLOADI_MOD0_USHORT), CONST0_RTX (SImode)));
+    GEN_INT (SFPLOADI_MOD0_USHORT), const0_rtx));
   emit_insn (gen_rvtt_sfplutfp32_3r_split
     (operands[0], operands[1], operands[2], operands[3],
      operands[4], operands[5], operands[6]));
@@ -2419,7 +2419,7 @@
   "TARGET_XTT_TENSIX_WH_BH"
 {
   emit_insn (gen_rvtt_sfpswap
-    (operands[0], operands[1], operands[2], operands[3], CONST0_RTX (SImode)));
+    (operands[0], operands[1], operands[2], operands[3], const0_rtx));
   DONE;
 })
 
@@ -2788,7 +2788,7 @@
   {
     emit_insn (gen_rvtt_sfp<rvtt_gtle_name>_lv
       (operands[0], rvtt_gen_rtx_noval (XTT32SImode),
-       operands[1], operands[2], operands[3], CONST0_RTX (SImode)));
+       operands[1], operands[2], operands[3], const0_rtx));
     DONE;
   })
 
@@ -2804,7 +2804,7 @@
   {
     emit_insn (gen_rvtt_sfp<rvtt_gtle_name>_lv
       (operands[0], operands[1],
-       operands[2], operands[3], operands[4], CONST0_RTX (SImode)));
+       operands[2], operands[3], operands[4], const0_rtx));
     DONE;
   })
 
@@ -2977,7 +2977,7 @@
      ] UNSPECV_TTINSN)]
   "TARGET_XTT_TENSIX"
 {
-  auto mem = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
   auto val = operands[1];
 
   if (!CONST_INT_P (val))
@@ -2997,7 +2997,7 @@
    sw\t%1,%0"
   "&& GET_CODE (operands[0]) == MEM && CONST_INT_P (operands[1])"
   {
-    operands[0] = CONST0_RTX (SImode);
+    operands[0] = const0_rtx;
   }
   [(set_attr "type" "tensix")])
 
@@ -3016,7 +3016,7 @@
   rtx start_length[] = {operands[1], operands[2]};
   rvtt_emit_replay_int (operands[0], operands[3], operands[4],
     start_length, operands[5], operands[6],
-    CONST0_RTX (SImode), CONST0_RTX (SImode));
+    const0_rtx, const0_rtx);
   DONE;
 })
 

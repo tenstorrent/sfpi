@@ -566,7 +566,7 @@ rtx
 rvtt_gen_rtx_noval (machine_mode mode)
 {
   return gen_rtx_UNSPEC (mode,
-			 gen_rtvec (1, CONST0_RTX (SImode)), UNSPEC_SFPNOVAL);
+			 gen_rtvec (1, const0_rtx), UNSPEC_SFPNOVAL);
 }
 
 bool
@@ -583,7 +583,7 @@ rvtt_merge_lv_src (rtx *lv, rtx *src, rtx *commute)
   emit_insn (gen_rvtt_sfpassign_lv (tmp, *lv, *src));
   *src = tmp;
   *lv = gen_rtx_UNSPEC (XTT32SImode,
-			gen_rtvec (1, CONST0_RTX (SImode)), UNSPEC_SFPOMIT);
+			gen_rtvec (1, const0_rtx), UNSPEC_SFPOMIT);
   return commuted;
 }
 
@@ -591,10 +591,10 @@ void
 rvtt_emit_replay_int (rtx ptr, rtx val, rtx synth, rtx (&start_length)[2],
 		      rtx exec, rtx load, rtx last, rtx mutex)
 {
-  auto mem = CONST0_RTX (SImode);
-  auto opc = CONST0_RTX (SImode);
-  auto enc = CONST0_RTX (SImode);
-  auto insn = CONST0_RTX (SImode);
+  auto mem = const0_rtx;
+  auto opc = const0_rtx;
+  auto enc = const0_rtx;
+  auto insn = const0_rtx;
   unsigned csts[2] = {0, 0};
   bool all_const = true;
 

@@ -558,9 +558,9 @@ replace_sequence (replay_sequence &seq, replay_block &block, unsigned replay_sta
 
   // Cannot exec while capturing on quasar
   rtx capture = gen_rvtt_ttreplay_int
-    (CONST0_RTX (SImode), CONST0_RTX (SImode), CONST0_RTX (SImode), CONST0_RTX (SImode),
+    (const0_rtx, const0_rtx, const0_rtx, const0_rtx,
      rvtt_gen_rtx_noval (XTT32SImode), GEN_INT (replay_start), GEN_INT (length),
-     GEN_INT (not_quasar_fix), GEN_INT (1), CONST0_RTX (SImode), CONST0_RTX (SImode));
+     GEN_INT (not_quasar_fix), GEN_INT (1), const0_rtx, const0_rtx);
 
   emit_insn_before (capture, block[seq.clones.front ().begin].insn);
 
@@ -573,9 +573,9 @@ replace_sequence (replay_sequence &seq, replay_block &block, unsigned replay_sta
   for (auto clone = seq.clones.begin () + not_quasar_fix; clone != seq.clones.end (); ++clone)
     {
       rtx replay = gen_rvtt_ttreplay_int
-	(CONST0_RTX (SImode), CONST0_RTX (SImode), CONST0_RTX (SImode), CONST0_RTX (SImode),
+	(const0_rtx, const0_rtx, const0_rtx, const0_rtx,
 	 rvtt_gen_rtx_noval (XTT32SImode), GEN_INT (replay_start), GEN_INT (length),
-	 CONST0_RTX (SImode), CONST0_RTX (SImode), CONST0_RTX (SImode), CONST0_RTX (SImode));
+	 const0_rtx, const0_rtx, const0_rtx, const0_rtx);
       auto *insn = emit_insn_after (replay, block[clone->end - 1].insn);
       if (dump_file)
 	{
