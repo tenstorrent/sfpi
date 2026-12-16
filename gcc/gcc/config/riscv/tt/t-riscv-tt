@@ -41,6 +41,7 @@ RVTT_OBJS := rvtt.o \
 	gimple-rvtt-dce.o \
 	gimple-rvtt-schedule.o \
 	gimple-rvtt-immvar.o \
+	gimple-rvtt-init-code.o \
 	gimple-rvtt-live.o \
 	gimple-rvtt-noval.o \
 	gimple-rvtt-pred.o \

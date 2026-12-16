@@ -48,6 +48,10 @@ riscv_cpu_cpp_builtins (cpp_reader *pfile)
 {
   builtin_define ("__riscv");
 
+  // Tenstorrent
+  if (riscv_tt_init_code)
+    builtin_define ("__riscv_tt_init_code");
+
   if (TARGET_RVC || TARGET_ZCA)
     builtin_define ("__riscv_compressed");
 
