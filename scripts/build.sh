@@ -479,9 +479,17 @@ if $test_tt; then
         dst=$cc-${sfpi_arch}_${sfpi_dist}
         cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.sum $tests/$dst.sum
         cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.log $tests/$dst.log
-        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+	ttfails=$(grep -c '^FAIL:' $tests/$dst.sum || true)
+        ttunresolveds=$(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)
+        tterrors=$(grep -c '^ERROR:' $tests/$dst.sum || true)
+	if [[ $ttfails$ttunresolved$tterrors != 000 ]]; then
+	    grep '^FAIL:' $tests/$dst.sum || true
+            grep '^UNRESOLVED:' $tests/$dst.sum || true
+            grep '^ERROR:' $tests/$dst.sum || true
+            fails=$((fails + ttfails))
+            unresolveds=$((unresolveds + ttunresolveds))
+            errors=$((errors + tterrors))
+	fi
     done
 fi
 
