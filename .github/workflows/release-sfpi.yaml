@@ -103,6 +103,8 @@ jobs:
     runs-on: ubuntu-26.04
     needs: [build, cross]
     if: ${{!cancelled() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.cross.result)}}
+    outputs:
+      packages: ${{steps.version.outputs.packages}}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
@@ -124,6 +126,7 @@ jobs:
           pattern: tests-*
           merge-multiple: true
       - name: Create sfpi-version
+        id: version
         shell: bash
         run: |
           scripts/sfpi-info.sh MERGE pkg/sfpi_*.version >pkg/sfpi-version
@@ -132,6 +135,7 @@ jobs:
           echo "### $sfpi_version [$sfpi_build]" >>$GITHUB_STEP_SUMMARY
           echo version=${sfpi_version//./_} >>$GITHUB_ENV
           echo sfpi_base=${sfpi_base:-} >>$GITHUB_ENV
+          echo packages=SFPI-${sfpi_version//./_}-packages >>$GITHUB_OUTPUT
       - name: Upload release
         uses: actions/upload-artifact@v6
         with:
@@ -189,9 +193,8 @@ jobs:
       - name: Download release
         uses: actions/download-artifact@v8
         with:
+          name: ${{needs.release.outputs.packages}}
           path: pkg
-          pattern: SFPI-*-packages
-          merge-multiple: true
       - name: Create release
         shell: bash
         env:
