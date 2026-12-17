@@ -48,7 +48,7 @@
 int fegetenv(fenv_t *envp)
 {
 
-#if __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Get the current environment (FCSR) */
 

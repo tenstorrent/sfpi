@@ -59,11 +59,15 @@ int feraiseexcept(int excepts)
 
   excepts &= FE_ALL_EXCEPT;
 
-#ifdef __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Set the requested exception flags */
 
+#if __riscv_xttfcsr
+  asm volatile("csrs fcsr, %0" : : "r"(excepts));
+#else
   asm volatile("csrs fflags, %0" : : "r"(excepts));
+#endif
 
   /* Per 'feraiseexcept.html:
    * "If the argument is zero or if all the specified exceptions were

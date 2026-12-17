@@ -49,8 +49,14 @@
 int fesetround(int round)
 {
 
-#ifdef __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
+#if __riscv_xttfcsr
+  unsigned flags;
+  asm volatile("frcsr %0" : "=r"(flags));
+  flags = (flags & FE_ALL_EXCEPT) | ((round & FE_RMODE_MASK) << 5);
+  asm volatile("fscsr %0" : : "r"(flags));
+#else
   /* Mask round to be sure only valid rounding bits are set */
 
   round &= FE_RMODE_MASK;
@@ -58,6 +64,7 @@ int fesetround(int round)
   /* Set the rounding mode */
 
   asm volatile("fsrm %0" : : "r"(round));
+#endif
 
   /* Per 'fesetround.html:
    *

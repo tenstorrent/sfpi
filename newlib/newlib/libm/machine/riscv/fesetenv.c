@@ -55,7 +55,7 @@
 int fesetenv(const fenv_t *envp)
 {
 
-#ifdef __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Set environment (FCSR) */
 

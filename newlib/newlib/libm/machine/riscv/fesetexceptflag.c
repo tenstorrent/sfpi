@@ -54,7 +54,7 @@
 int fesetexceptflag(const fexcept_t *flagp, int excepts)
 {
 
-#ifdef __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Mask excepts to be sure only supported flag bits are set */
 
@@ -66,7 +66,11 @@ int fesetexceptflag(const fexcept_t *flagp, int excepts)
 
   /* Set new the flags */
 
+#if __riscv_xttfcsr
+  asm volatile("csrs fcsr, %0" : : "r"(fflags));
+#else
   asm volatile("csrs fflags, %0" : : "r"(fflags));
+#endif
 
   /* Per 'fesetexceptflag.html:
    *
