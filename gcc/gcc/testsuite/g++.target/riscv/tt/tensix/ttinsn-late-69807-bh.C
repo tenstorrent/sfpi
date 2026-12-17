@@ -11,9 +11,12 @@ void foo (unsigned n) {
 
   __builtin_rvtt_ttinsn (ibuf, v, 0, 0, 0);
 }
-// { dg-final { scan-rtl-dump {\(reg[^\n]*\)\s*\] UNSPECV_TTINSN} "expand" } }
+// { dg- final { scan-rtl-dump {\(reg[^\n]*\)\s*\] UNSPECV_TTINSN} "expand" } }
 /*
 **_Z3fooj:
-**	.ttinsn	-1895825408
+	.ttinsn	-1895825408
+**	lui	a5,%hi\(ibuf\)
+**	li	a4,-1895825408
+**	.ttinsn	-1895825408 # \[%lo\(ibuf\)\(a5\)\] = a4
 **	ret
 */

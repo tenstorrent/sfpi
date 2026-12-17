@@ -2939,23 +2939,26 @@
 
   if (!CONST_INT_P (val))
     mem = gen_rtx_MEM (SImode, operands[0]);
-  emit_insn (gen_rvtt_ttinsn_int (mem, val));
+  emit_insn (gen_rvtt_ttinsn_int (mem, val, CONST_INT_P (val) ? const0_rtx : val));
   DONE;
 })
 
 (define_insn_and_rewrite "rvtt_ttinsn_int"
   [(unspec_volatile:XTT32SI [
-     (match_operand:SI    0 "mem_or_0_operand"  "X,m")
-     (match_operand:SI    1 "reg_or_const_int_operand" "n,r")
+     (match_operand:SI    0 "mem_or_0_operand"         "J,m,m")
+     (match_operand:SI    1 "reg_or_const_int_operand" "n,n,??r")
+     (match_operand:SI    2 "reg_or_0_operand" "J,r,r")
      ] UNSPECV_TTINSN)]
   "TARGET_XTT_TENSIX"
   "@
    .ttinsn\t%1
+   .ttinsn\t%1 # [%0] = %2
    sw\t%1,%0"
-  "&& GET_CODE (operands[0]) == MEM
+  "&& false
+   && GET_CODE (operands[0]) == MEM
    && CONST_INT_P (operands[1])"
   {
-    operands[0] = CONST0_RTX (SImode);
+    // operands[0] = const0_rtx;
   }
   [(set_attr "type" "tensix")])
 
