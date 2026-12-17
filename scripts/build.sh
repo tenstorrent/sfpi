@@ -438,6 +438,23 @@ fi
 tests=$BUILD/tests
 eval $($BIN/sfpi-info.sh DIST <$BUILD/version)
 
+# add FAIL/UNRESOLVED/ERROR to global variables
+add_fails () {
+    local file="$1"
+    local ttfails=$(grep -c '^FAIL:' $file || true)
+    local ttunresolveds=$(grep -c '^UNRESOLVED:' $file || true)
+    local tterrors=$(grep -c '^ERROR:' $file || true)
+    if [[ $ttfails$ttunresolveds$tterrors != 000 ]]; then
+	grep '^FAIL:' $file || true
+        grep '^UNRESOLVED:' $file || true
+        grep '^ERROR:' $file || true
+        fails=$((fails + ttfails))
+        unresolveds=$((unresolveds + ttunresolveds))
+        errors=$((errors + tterrors))
+    fi
+    return 0
+}
+
 if $test_binutils; then
     testing=true
     rm -f $BUILD/stamps/check-binutils-newlib
@@ -448,9 +465,7 @@ if $test_binutils; then
         dst=$(basename -s .sum $sum)-${sfpi_arch}_${sfpi_dist}
         cp ${sum%sum}log $tests/$dst.log
         (set -x; nice $BIN/local-xfails.py --output $tests/$dst.sum --xfails xfails $sum)
-        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+	add_fails $tests/$dst.sum
     done
 fi
 
@@ -464,9 +479,7 @@ if $test_gcc; then
         dst=$(basename -s .sum $sum)-${sfpi_arch}_${sfpi_dist}
         cp ${sum%sum}log $tests/$dst.log
         (set -x; nice $BIN/local-xfails.py --output $tests/$dst.sum --xfails xfails $sum)
-        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+	add_fails $tests/$dst.sum
     done
 fi
 
@@ -479,9 +492,7 @@ if $test_tt; then
         dst=$cc-${sfpi_arch}_${sfpi_dist}
         cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.sum $tests/$dst.sum
         cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.log $tests/$dst.log
-        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+	add_fails $tests/$dst.sum
     done
 fi
 
