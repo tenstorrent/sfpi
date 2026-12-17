@@ -26,6 +26,9 @@
     UNSPEC_PACKH
     UNSPEC_PACKW
 
+    ;; Xttzbkb unspecs
+    UNSPEC_GREVI
+
     ;; Zbkx unspecs
     UNSPEC_XPERM8
     UNSPEC_XPERM4
@@ -77,6 +80,18 @@
                   UNSPEC_BREV8))]
   "TARGET_ZBKB || TARGET_XTT_ZBKB"
   "brev8\t%0,%1"
+  [(set_attr "type" "crypto")])
+
+;; XTTZBKB extension: generalized reverse from the Bitmanip 0.94 draft.
+;; Each set bit of the shift amount swaps adjacent 1-, 2-, 4-, 8- or
+;; 16-bit fields; brev8 is grevi 7, rev8 is grevi 24.
+(define_insn "riscv_grevi_si"
+  [(set (match_operand:SI 0 "register_operand" "=r")
+        (unspec:SI [(match_operand:SI 1 "register_operand" "r")
+                    (match_operand:QI 2 "const_int5_operand" "n")]
+                  UNSPEC_GREVI))]
+  "TARGET_XTT_ZBKB && !TARGET_64BIT"
+  "grevi\t%0,%1,%2"
   [(set_attr "type" "crypto")])
 
 (define_insn "riscv_zip"
