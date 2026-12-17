@@ -3709,19 +3709,22 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 	    case 'E': /* Control register.  */
 	      insn_with_csr = true;
 	      explicit_priv_attr = true;
-	      if (reg_lookup (&asarg, RCLASS_CSR, &regno))
-		INSERT_OPERAND (CSR, *ip, regno);
-	      else
+	      if (!reg_lookup (&asarg, RCLASS_CSR, &regno))
 		{
 		  my_getExpression (imm_expr, asarg, force_reloc);
 		  check_absolute_expr (ip, imm_expr, true);
 		  if ((unsigned long) imm_expr->X_add_number > 0xfff)
 		    as_bad (_("improper CSR address (%"PRIu64")"),
 			    imm_expr->X_add_number);
-		  INSERT_OPERAND (CSR, *ip, imm_expr->X_add_number);
+		  regno = imm_expr->X_add_number;
 		  imm_expr->X_op = O_absent;
 		  asarg = expr_parse_end;
 		}
+	      // Tenstorrent
+	      if ((regno == CSR_FFLAGS || regno == CSR_FRM)
+		  && riscv_subset_supports (&riscv_rps_as, "xttfcsr"))
+		as_bad (_("csr %u is not provided"), regno);
+	      INSERT_OPERAND (CSR, *ip, regno);
 	      continue;
 
 	    case 'm': /* Rounding mode.  */

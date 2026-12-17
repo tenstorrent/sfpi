@@ -190,6 +190,8 @@ All available -march extensions for RISC-V:
 	xtheadvdot                              1.0
 	xtheadzvamo                             1.0
 	xttcache                                1.0
+	xttfbh                                  1.0
+	xttfcsr                                 1.0
 	xttroccqsr                              1.0
 	xtttensixbh                             1.0
 	xtttensixqsr                            1.0
