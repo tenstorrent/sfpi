@@ -20,10 +20,6 @@ on:
         description: Enable checking
         type: boolean
         default: false
-      create_release:
-        description: Create a test release of a branch build, never marked latest
-        type: boolean
-        default: false
 
 run-name: ${{inputs.tag && 'Release' || 'Development'}} ${{inputs.tag || github.ref}}
 jobs:
@@ -46,10 +42,6 @@ jobs:
           # Toolchains for these archs are built on x86_64, from its native one
           cross_archs='[]'
           if [[ -n '${{inputs.tag}}' ]]; then
-            if ${{inputs.create_release}}; then
-              echo "::error::create_release is for branch builds, leave tag empty"
-              exit 1
-            fi
             all=true
             full=true
           fi
@@ -188,7 +180,7 @@ jobs:
     name: Create release
     runs-on: ubuntu-26.04
     needs: release
-    if: ${{!cancelled() && inputs.create_release && inputs.tag == '' && needs.release.result == 'success'}}
+    if: ${{!cancelled() && needs.release.result == 'success'}}
     permissions:
       contents: write
     concurrency:
@@ -204,38 +196,55 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{github.token}}
+          TAG: ${{inputs.tag}}
         run: |
           version=$(sed -n -E "s/^sfpi_version='([^']*)'\$/\1/p" pkg/sfpi-version)
           if [[ -z $version ]]; then
             echo "::error::No sfpi_version in sfpi-version"
             exit 1
           fi
-          if [[ $version =~ ^[0-9.]+$ ]]; then
-            echo "::error::$version is a release version, release it by hand"
-            exit 1
-          fi
-          # Replace an existing release only if this branch created it
-          marker="Branch: $GITHUB_REF_NAME"
-          if body=$(gh release view "$version" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null); then
-            if ! grep -qxF "$marker" <<<"${body//$'\r'/}"; then
-              echo "::error::Release $version belongs to another branch, delete it by hand to replace it"
+          run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          if [[ -n $TAG ]]; then
+            # An official release goes on its existing tag and is marked latest
+            if [[ $version != "$TAG" ]]; then
+              echo "::error::Built version $version does not match tag $TAG"
               exit 1
             fi
-            echo "Replacing release $version"
-            gh release delete "$version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-          # A tag with no release has no branch marker to check
-          elif err=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" --silent 2>&1); then
-            echo "::error::Tag $version has no release so its owner is unknown, delete it by hand to create the release"
-            exit 1
-          elif [[ $err != *'(HTTP 404)'* ]]; then
-            echo "$err"
-            echo "::error::Lookup of tag $version failed"
-            exit 1
+            if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::error::Release $version already exists, edit or delete it by hand"
+              exit 1
+            fi
+            notes=$(printf '%s\n\n' "SFPI $version" "Run: $run_url")
+            url=$(gh release create "$version" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+                    --title "$version" --notes "$notes" pkg/*)
+          else
+            if [[ $version =~ ^[0-9.]+$ ]]; then
+              echo "::error::$version is a release version, set the tag input to release it"
+              exit 1
+            fi
+            # Replace an existing release only if this branch created it
+            marker="Branch: $GITHUB_REF_NAME"
+            if body=$(gh release view "$version" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null); then
+              if ! grep -qxF "$marker" <<<"${body//$'\r'/}"; then
+                echo "::error::Release $version belongs to another branch, delete it by hand to replace it"
+                exit 1
+              fi
+              echo "Replacing release $version"
+              gh release delete "$version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            # A tag with no release has no branch marker to check
+            elif err=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" --silent 2>&1); then
+              echo "::error::Tag $version has no release so its owner is unknown, delete it by hand to create the release"
+              exit 1
+            elif [[ $err != *'(HTTP 404)'* ]]; then
+              echo "$err"
+              echo "::error::Lookup of tag $version failed"
+              exit 1
+            fi
+            notes=$(printf '%s\n\n' "Test build, not a release. Do not deploy." "$marker" \
+                      "Commit: $GITHUB_SHA" "Run: $run_url")
+            url=$(gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+                    --latest=false --title "$version" --notes "$notes" pkg/*)
           fi
-          notes=$(printf '%s\n\n' "Test build, not a release. Do not deploy." "$marker" \
-                    "Commit: $GITHUB_SHA" "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
-          url=$(gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-                  --latest=false --title "$version" --notes "$notes" pkg/*)
           {
             echo "### Release [$version]($url)"
             echo "Use this as tt-metal's \`tt_metal/sfpi-version\`."
