@@ -1662,6 +1662,8 @@ static const struct riscv_supported_ext riscv_supported_vendor_x_ext[] =
   {"xtheadvdot",	ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
   {"xtheadzvamo",	ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
   {"xttcache",		ISA_SPEC_CLASS_DRAFT,   1, 0, 0 },
+  {"xttfbh",		ISA_SPEC_CLASS_DRAFT,   1, 0, 0 },
+  {"xttfcsr",		ISA_SPEC_CLASS_DRAFT,   1, 0, 0 },
   {"xttroccqsr",	ISA_SPEC_CLASS_DRAFT,   1, 0, 0 },
   {"xtttensixbh",	ISA_SPEC_CLASS_DRAFT,   1, 0, 0 },
   {"xtttensixqsr",	ISA_SPEC_CLASS_DRAFT,   1, 0, 0 },
@@ -2916,6 +2918,9 @@ riscv_multi_subset_supports (riscv_parse_subset_t *rps,
     case INSN_CLASS_F_INX:
       return (riscv_subset_supports (rps, "f")
 	      || riscv_subset_supports (rps, "zfinx"));
+    case INSN_CLASS_F_INX_NOT_XTTFCSR:
+      return (riscv_multi_subset_supports (rps, INSN_CLASS_F_INX)
+	      && !riscv_subset_supports (rps, "xttfcsr"));
     case INSN_CLASS_D_INX:
       return (riscv_subset_supports (rps, "d")
 	      || riscv_subset_supports (rps, "zdinx"));
@@ -3258,6 +3263,8 @@ riscv_multi_subset_supports_ext (riscv_parse_subset_t *rps,
       return _("d' and `c', or `zcd");
     case INSN_CLASS_F_INX:
       return _("f' or `zfinx");
+    case INSN_CLASS_F_INX_NOT_XTTFCSR:
+      return _("f' and not `xttfcsr', or `zfinx' and not `xttfcsr");
     case INSN_CLASS_D_INX:
       return _("d' or `zdinx");
     case INSN_CLASS_Q_INX:
