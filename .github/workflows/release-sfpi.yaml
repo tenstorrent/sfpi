@@ -223,6 +223,14 @@ jobs:
             fi
             echo "Replacing release $version"
             gh release delete "$version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          # A tag with no release has no branch marker to check
+          elif err=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" --silent 2>&1); then
+            echo "::error::Tag $version has no release so its owner is unknown, delete it by hand to create the release"
+            exit 1
+          elif [[ $err != *'(HTTP 404)'* ]]; then
+            echo "$err"
+            echo "::error::Lookup of tag $version failed"
+            exit 1
           fi
           notes=$(printf '%s\n\n' "Test build, not a release. Do not deploy." "$marker" \
                     "Commit: $GITHUB_SHA" "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
