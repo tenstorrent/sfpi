@@ -48,7 +48,7 @@
 int feclearexcept(int excepts)
 {
 
-#if __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Mask excepts to be sure only supported flag bits are set */
 
@@ -68,7 +68,11 @@ int feclearexcept(int excepts)
 
   /* Clear the requested flags */
 
+#if __riscv_xttfcsr
+  asm volatile("csrrc zero, fcsr, %0" : : "r" (excepts));
+#else
   asm volatile("csrrc zero, fflags, %0" : : "r"(excepts));
+#endif
 
   /* Per 'feclearexcept.html
    * "If the argument is zero or if all the specified exceptions were

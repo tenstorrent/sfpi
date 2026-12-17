@@ -48,7 +48,7 @@
 int fetestexcept(int excepts)
 {
 
-#ifdef __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Mask excepts to be sure only supported flag bits are set */
 
@@ -57,7 +57,11 @@ int fetestexcept(int excepts)
   /* Read the current flags */
 
   fexcept_t flags;
+#if __riscv_xttfcsr
+  asm volatile("frcsr %0" : "=r"(flags));
+#else
   asm volatile("frflags %0" : "=r"(flags));
+#endif
 
   /* "The fetestexcept() function shall return the value of the
    * bitwise-inclusive OR of the floating-point exception macros

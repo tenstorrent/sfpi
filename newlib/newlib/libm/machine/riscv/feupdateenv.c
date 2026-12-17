@@ -51,11 +51,17 @@
 int feupdateenv(const fenv_t *envp)
 {
 
-#ifdef __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Get current exception flags */
 
   fexcept_t flags;
+#if __riscv_xttfcsr
+  asm volatile("frcsr %0" : "=r"(flags));
+
+  fenv_t fcsr = *envp | (flags & FE_ALL_EXCEPT);
+  asm volatile("fscsr %0" : : "r"(fcsr));
+#else
   asm volatile("frflags %0" : "=r"(flags));
 
   /* Set the environment as requested */
@@ -66,6 +72,7 @@ int feupdateenv(const fenv_t *envp)
   /* OR in the saved exception flags */
 
   asm volatile("csrs fflags, %0" : : "r"(flags));
+#endif
 
   /* "The feupdateenv() function shall return a zero value if and only
    * if all the required actions were successfully carried out."
@@ -77,7 +84,7 @@ int feupdateenv(const fenv_t *envp)
 
   /* For soft float */
 
-#if defined FE_NOMASK_ENV && FE_ALL_EXCEPT != 0
+#if defined FE_NOMASK_ENV && FE_ALL_EXCEPT != 0 && !__riscv_xttfbh
 
   if (envp == FE_NOMASK_ENV)
       return 1;

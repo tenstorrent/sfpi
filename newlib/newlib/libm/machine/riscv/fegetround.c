@@ -46,12 +46,17 @@
 int fegetround()
 {
 
-#ifdef __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Get current rounding mode */
 
   fenv_t frm;
+#if __riscv_xttfcsr
+  asm volatile("frcsr %0" : "=r"(frm));
+  frm >>= 5;
+#else
   asm volatile("frrm %0" : "=r"(frm));
+#endif
 
   /* Per 'fegetround.html:
    *

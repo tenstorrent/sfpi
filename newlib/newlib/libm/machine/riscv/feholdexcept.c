@@ -50,7 +50,7 @@
 int feholdexcept(fenv_t *envp)
 {
 
-#ifdef __RISCV_HARD_FLOAT
+#if __RISCV_HARD_FLOAT && !__riscv_xttfbh
 
   /* Store the current FP environment in envp*/
 
@@ -60,7 +60,11 @@ int feholdexcept(fenv_t *envp)
 
   /* Clear all flags */
 
+#if __riscv_xttfcsr
+  asm volatile("csrrc zero, fcsr, %0" :: "r"(FE_ALL_EXCEPT));
+#else
   asm volatile("csrrc zero, fflags, %0" : : "r"(FE_ALL_EXCEPT));
+#endif
 
   /* RISC-V does not raise FP traps so it is always in a "non-stop" mode */
 
