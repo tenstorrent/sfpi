@@ -209,23 +209,24 @@ RISCV_CORE("spacemit-x60",    "rv64imafdcv_zba_zbb_zbc_zbs_zicboz_zicond_"
 RISCV_CORE("tt-wh",           "rv32im", "ilp32", "rvtt-b1")
 RISCV_CORE("tt-wh-tensix",    "rv32im_xtttensixwh", "ilp32", "rvtt-b1")
 
-// All use ilp32, so there is only one runtime and one can mix and match routines with/without hw fp
-RISCV_CORE("tt-bh",           "rv32im_zaamo_zba_zbb"        "_xttzbkb",             "ilp32", "rvtt-b1")
-RISCV_CORE("tt-bh-tensix",    "rv32im_zaamo_zba_zbb"        "_xttzbkb_xtttensixbh", "ilp32", "rvtt-b1")
-// zve32f implies f, make it explicit here
-RISCV_CORE("tt-bh-vector",    "rv32imf_zaamo_zba_zbb_zve32f""_xttzbkb",             "ilp32", "rvtt-b1")
-RISCV_CORE("tt-bh-vector-tensix",
-                              "rv32imf_zaamo_zba_zbb_zve32f""_xttzbkb_xtttensixbh", "ilp32", "rvtt-b1")
+RISCV_CORE("tt-bh",           "rv32imf_zaamo_zba_zbb"
+						        "_xttfbh_xttfcsr_xttzbkb",             "ilp32f", "rvtt-b1")
+RISCV_CORE("tt-bh-tensix",    "rv32imf_zaamo_zba_zbb"
+							"_xttfbh_xttfcsr_xttzbkb_xtttensixbh", "ilp32f", "rvtt-b1")
+RISCV_CORE("tt-bh-vector",    "rv32imf_zaamo_zba_zbb_zve32f"
+							"_xttfbh_xttfcsr_xttzbkb",             "ilp32f", "rvtt-b1")
+RISCV_CORE("tt-bh-vector-tensix", "rv32imf_zaamo_zba_zbb_zve32f"
+			      				"_xttfbh_xttfcsr_xttzbkb_xtttensixbh", "ilp32f", "rvtt-b1")
 
-// #39314 default has no float 'f' extension, tt-sim doesn't grok them
-RISCV_CORE("tt-qsr32",          "rv32im_zaamo_zba_zbb"                "_xttzbkb",   "ilp32", "rvtt-qsr32")
-RISCV_CORE("tt-qsr32-tensix",   "rv32im_zaamo_zba_zbb"                "_xttzbkb_xtttensixqsr",
-                                                                                    "ilp32", "rvtt-qsr32")
-// zve32f implies f, make it explicit here
-RISCV_CORE("tt-qsr32-vector",   "rv32imf_zaamo_zba_zbb_zve32f_zvl128b""_xttzbkb",   "ilp32", "rvtt-qsr32")
+RISCV_CORE("tt-qsr32",        "rv32imf_zaamo_zba_zbb_zfbfmin_zfh_zicsr"
+							"_xttfcsr_xttzbkb",		    "ilp32f", "rvtt-qsr32")
+RISCV_CORE("tt-qsr32-tensix", "rv32imf_zaamo_zba_zbb_zfbfmin_zfh_zicsr"
+							"_xttfcsr_xttzbkb_xtttensixqsr",    "ilp32f", "rvtt-qsr32")
+RISCV_CORE("tt-qsr32-vector", "rv32imf_zaamo_zba_zbb_zfbfmin_zfh_zicsr_zve32f_zvl128b"
+							"_xttfcsr_xttzbkb",		    "ilp32f", "rvtt-qsr32")
 RISCV_CORE("tt-qsr32-vector-tensix",
-                                "rv32imf_zaamo_zba_zbb_zve32f_zvl128b""_xttzbkb_xtttensixqsr",
-				                                                    "ilp32", "rvtt-qsr32")
+                              "rv32imf_zaamo_zba_zbb_zfbfmin_zfh_zicsr_zve32f_zvl128b"
+							"_xttfcsr_xttzbkb_xtttensixqsr",    "ilp32f", "rvtt-qsr32")
 
 // #31429 disable compressed, 'c', extension, it interfers with our post-processing.
 RISCV_CORE("tt-qsr64",        "rv64im_zaamo_zba_zbb_zbs_zicond_zicsr_zifencei_zihpm_xttcache",

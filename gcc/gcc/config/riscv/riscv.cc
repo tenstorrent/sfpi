@@ -9014,6 +9014,8 @@ riscv_compute_frame_info (void)
 
   /* In an interrupt function, we need extra space for the initial saves of CSRs.  */
   if (cfun->machine->interrupt_handler_p
+      /* xttfbh provides no FCSR to save.  */
+      && !TARGET_XTT_FBH
       && ((TARGET_HARD_FLOAT && frame->fmask)
 	  || (TARGET_ZFINX
 	      /* Except for RISCV_PROLOGUE_TEMP_REGNUM.  */
@@ -9334,6 +9336,7 @@ riscv_for_each_saved_reg (poly_int64 sp_offset, riscv_save_restore_fn fn,
 	 to avoid changes in CSRs.  */
       if (regno == RISCV_PROLOGUE_TEMP_REGNUM
 	  && cfun->machine->interrupt_handler_p
+	  && !TARGET_XTT_FBH
 	  && ((TARGET_HARD_FLOAT  && cfun->machine->frame.fmask)
 	      || (TARGET_ZFINX
 		  && (cfun->machine->frame.mask & ~(1 << RISCV_PROLOGUE_TEMP_REGNUM)))))

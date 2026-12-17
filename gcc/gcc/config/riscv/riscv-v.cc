@@ -5493,9 +5493,16 @@ expand_vec_nearbyint (rtx op_0, rtx op_1, machine_mode vec_fp_mode,
   rtx const_fp = get_fp_rounding_coefficient (GET_MODE_INNER (vec_fp_mode));
   rtx mask = emit_vec_float_cmp_mask (op_0, LT, const_fp, vec_fp_mode);
 
-  /* Step-3: Backup FP exception flags, nearbyint never raise exceptions. */
+  /* Step-3: Backup FP exception flags, nearbyint never raise exceptions.
+     xttfcsr provides no fflags CSR, so back up all of fcsr.  xttfbh
+     provides no fcsr at all.  */
   rtx fflags = gen_reg_rtx (SImode);
-  emit_insn (gen_riscv_frflags (fflags));
+  if (TARGET_XTT_FBH)
+    ;
+  else if (TARGET_XTT_FCSR)
+    emit_insn (gen_riscv_frcsr (fflags));
+  else
+    emit_insn (gen_riscv_frflags (fflags));
 
   /* Step-4: Convert to integer on mask, with rounding down (aka nearbyint).  */
   rtx tmp = gen_reg_rtx (vec_int_mode);
@@ -5505,7 +5512,12 @@ expand_vec_nearbyint (rtx op_0, rtx op_1, machine_mode vec_fp_mode,
   emit_vec_cvt_f_x (op_0, tmp, mask, UNARY_OP_TAMU_FRM_DYN, vec_fp_mode);
 
   /* Step-6: Restore FP exception flags. */
-  emit_insn (gen_riscv_fsflags (fflags));
+  if (TARGET_XTT_FBH)
+    ;
+  else if (TARGET_XTT_FCSR)
+    emit_insn (gen_riscv_fscsr (fflags));
+  else
+    emit_insn (gen_riscv_fsflags (fflags));
 
   /* Step-7: Retrieve the sign bit for -0.0.  */
   emit_vec_copysign (op_0, op_0, op_1, vec_fp_mode);
