@@ -477,6 +477,10 @@ Mask(XSMTVDOT) Var(riscv_xsmt_subext)
 
 Mask(XTT_CACHE) Var(riscv_tt_subext)
 
+Mask(XTT_FBH) Var(riscv_tt_subext)
+
+Mask(XTT_FCSR) Var(riscv_tt_subext)
+
 Mask(XTT_ROCC_QSR) Var(riscv_tt_subext)
 
 Mask(XTT_TENSIX_BH) Var(riscv_tt_subext)

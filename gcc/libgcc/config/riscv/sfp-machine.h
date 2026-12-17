@@ -108,15 +108,35 @@ typedef int __gcc_CMPtype __attribute__ ((mode (__libgcc_cmp_return__)));
 #define FP_RND_PINF		0x3
 #define FP_RND_MINF		0x2
 
+#if !__riscv_xttfbh
 #define FP_EX_INVALID		0x10
 #define FP_EX_OVERFLOW		0x04
 #define FP_EX_UNDERFLOW		0x02
 #define FP_EX_DIVZERO		0x08
 #define FP_EX_INEXACT		0x01
+#endif
 
+#if __riscv_xttfcsr /* Overload this extension until proven impractical.  */
+#define _FP_TININESS_AFTER_ROUNDING 0
+#else
 #define _FP_TININESS_AFTER_ROUNDING 1
+#endif
 
-#if defined(__riscv_flen) || defined(__riscv_zfinx)
+#if (defined(__riscv_flen) || defined(__riscv_zfinx)) && !__riscv_xttfbh
+
+#if __riscv_xttfcsr
+#define FP_INIT_ROUNDMODE			\
+do {						\
+  __asm__ volatile ("frcsr %0" : "=r" (_frm));	\
+  _frm = (_frm >> 5) & 0x7;			\
+} while (0)
+
+#define FP_HANDLE_EXCEPTIONS					\
+do {								\
+  if (__builtin_expect (_fex, 0))				\
+    __asm__ volatile ("csrs fcsr, %0" : : "rK" (_fex));	\
+} while (0)
+#else
 #define FP_INIT_ROUNDMODE			\
 do {						\
   __asm__ volatile ("frrm %0" : "=r" (_frm));	\
@@ -127,6 +147,7 @@ do {								\
   if (__builtin_expect (_fex, 0))				\
     __asm__ volatile ("csrs fflags, %0" : : "rK" (_fex));	\
 } while (0)
+#endif
 #else
 #define FP_INIT_ROUNDMODE	_frm = FP_RND_NEAREST
 #endif

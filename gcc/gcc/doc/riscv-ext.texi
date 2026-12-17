@@ -754,6 +754,14 @@
 @tab 1.0
 @tab Tenstorrent cache control extension
 
+@item @samp{xttfbh}
+@tab 1.0
+@tab Tenstorrent Blackhole Float negative extension
+
+@item @samp{xttfcsr}
+@tab 1.0
+@tab Tenstorrent Float CSR negative extension
+
 @item @samp{xttroccqsr}
 @tab 1.0
 @tab Tenstorrent Quasar RoCC extension

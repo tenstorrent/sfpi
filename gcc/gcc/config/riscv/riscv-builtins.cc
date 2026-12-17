@@ -101,6 +101,7 @@ struct riscv_builtin_description {
 };
 
 AVAIL (hard_float, TARGET_HARD_FLOAT || TARGET_ZFINX)
+AVAIL (hard_float_fflags, (TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FCSR)
 AVAIL (clean32, TARGET_ZICBOM && !TARGET_64BIT)
 AVAIL (clean64, TARGET_ZICBOM && TARGET_64BIT)
 AVAIL (flush32, TARGET_ZICBOM && !TARGET_64BIT)
@@ -240,8 +241,10 @@ static struct riscv_builtin_description riscv_builtins[] = {
   #include "andes.def"
   #include "ttrocc.def"
 
-  DIRECT_BUILTIN (frflags, RISCV_USI_FTYPE, hard_float, 0),
-  DIRECT_BUILTIN (fsflags, RISCV_VOID_FTYPE_USI, hard_float, 0),
+  DIRECT_BUILTIN (frflags, RISCV_USI_FTYPE, hard_float_fflags, 0),
+  DIRECT_BUILTIN (fsflags, RISCV_VOID_FTYPE_USI, hard_float_fflags, 0),
+  DIRECT_BUILTIN (frcsr, RISCV_USI_FTYPE, hard_float, 0),
+  DIRECT_BUILTIN (fscsr, RISCV_VOID_FTYPE_USI, hard_float, 0),
   RISCV_BUILTIN (pause, "pause", RISCV_VOID_FTYPE, hint_pause, 0),
 
   /* Tenstorrent Tensix builtins */
@@ -558,13 +561,20 @@ riscv_atomic_assign_expand_fenv (tree *hold, tree *clear, tree *update)
   if (!(TARGET_HARD_FLOAT || TARGET_ZFINX))
     return;
 
-  tree frflags = GET_BUILTIN_DECL (CODE_FOR_riscv_frflags);
-  tree fsflags = GET_BUILTIN_DECL (CODE_FOR_riscv_fsflags);
+  /* xttfbh provides no fcsr to save.  */
+  if (TARGET_XTT_FBH)
+    return;
+
+  /* xttfcsr provides no fflags CSR, save and restore all of fcsr.  */
+  tree read = GET_BUILTIN_DECL (TARGET_XTT_FCSR
+				? CODE_FOR_riscv_frcsr : CODE_FOR_riscv_frflags);
+  tree write = GET_BUILTIN_DECL (TARGET_XTT_FCSR
+				 ? CODE_FOR_riscv_fscsr : CODE_FOR_riscv_fsflags);
   tree old_flags = create_tmp_var_raw (RISCV_ATYPE_USI);
 
   *hold = build4 (TARGET_EXPR, RISCV_ATYPE_USI, old_flags,
-		  build_call_expr (frflags, 0), NULL_TREE, NULL_TREE);
-  *clear = build_call_expr (fsflags, 1, old_flags);
+		  build_call_expr (read, 0), NULL_TREE, NULL_TREE);
+  *clear = build_call_expr (write, 1, old_flags);
   *update = NULL_TREE;
 }
 

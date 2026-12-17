@@ -2089,7 +2089,7 @@
   [(set (match_operand:SI      0 "register_operand" "=r")
 	(fix_ops:SI
 	    (match_operand:ANYF 1 "register_operand" " f")))]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
 {
   if (TARGET_64BIT)
     {
@@ -2107,7 +2107,7 @@
   [(set (match_operand:SI      0 "register_operand" "=r")
 	(fix_ops:SI
 	    (match_operand:ANYF 1 "register_operand" " f")))]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
   "fcvt.w<u>.<ANYF:fmt> %0,%1,rtz"
   [(set_attr "type" "fcvt_f2i")
    (set_attr "mode" "<ANYF:MODE>")])
@@ -3555,19 +3555,30 @@
     emit_insn (gen_f<quiet_pattern>_quiet<ANYF:mode><X:mode>4_zfa(op0, op1, op2));
   else
     {
-      rtx tmp = gen_reg_rtx (SImode);
       rtx cmp = gen_rtx_<QUIET_PATTERN> (<X:MODE>mode, op1, op2);
-      rtx frflags = gen_rtx_UNSPEC_VOLATILE (SImode, gen_rtvec (1, const0_rtx),
-					     UNSPECV_FRFLAGS);
-      rtx fsflags = gen_rtx_UNSPEC_VOLATILE (SImode, gen_rtvec (1, tmp),
-					     UNSPECV_FSFLAGS);
 
-      emit_insn (gen_rtx_SET (tmp, frflags));
-      emit_insn (gen_rtx_SET (op0, cmp));
-      emit_insn (fsflags);
+      if (TARGET_XTT_FBH)
+	emit_insn (gen_rtx_SET (op0, cmp));
+      else
+	{
+	  /* Save and restore the flags around the comparison.  */
+	  rtx tmp = gen_reg_rtx (SImode);
+	  rtx save
+	    = gen_rtx_UNSPEC_VOLATILE (SImode, gen_rtvec (1, const0_rtx),
+				       TARGET_XTT_FCSR
+				       ? UNSPECV_FRCSR : UNSPECV_FRFLAGS);
+	  rtx restore
+	    = gen_rtx_UNSPEC_VOLATILE (SImode, gen_rtvec (1, tmp),
+				       TARGET_XTT_FCSR
+				       ? UNSPECV_FSCSR : UNSPECV_FSFLAGS);
+
+	  emit_insn (gen_rtx_SET (tmp, save));
+	  emit_insn (gen_rtx_SET (op0, cmp));
+	  emit_insn (restore);
+	}
     }
 
-  if (HONOR_SNANS (<ANYF:MODE>mode))
+  if (HONOR_SNANS (<ANYF:MODE>mode) && !TARGET_XTT_FBH)
     emit_insn (gen_rtx_UNSPEC_VOLATILE (<ANYF:MODE>mode,
 					gen_rtvec (2, op1, op2),
 					UNSPECV_FSNVSNAN));
@@ -4162,26 +4173,26 @@
 (define_insn "riscv_frcsr"
   [(set (match_operand:SI 0 "register_operand" "=r")
 	(unspec_volatile:SI [(const_int 0)] UNSPECV_FRCSR))]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
   "frcsr\t%0"
   [(set_attr "type" "fmove")])
 
 (define_insn "riscv_fscsr"
   [(unspec_volatile [(match_operand:SI 0 "register_operand" "r")] UNSPECV_FSCSR)]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
   "fscsr\t%0"
   [(set_attr "type" "fmove")])
 
 (define_insn "riscv_frflags"
   [(set (match_operand:SI 0 "register_operand" "=r")
 	(unspec_volatile:SI [(const_int 0)] UNSPECV_FRFLAGS))]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FCSR"
   "frflags\t%0"
   [(set_attr "type" "fmove")])
 
 (define_insn "riscv_fsflags"
   [(unspec_volatile [(match_operand:SI 0 "csr_operand" "rK")] UNSPECV_FSFLAGS)]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FCSR"
   "fsflags%i0\t%0"
   [(set_attr "type" "fmove")])
 
@@ -4189,7 +4200,7 @@
   [(unspec_volatile [(match_operand:ANYF 0 "register_operand" "f")
 		     (match_operand:ANYF 1 "register_operand" "f")]
 		    UNSPECV_FSNVSNAN)]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
   "feq.<fmt>\tzero,%0,%1"
   [(set_attr "type" "fcmp")
    (set_attr "mode" "<UNITMODE>")])
@@ -4200,9 +4211,8 @@
   ""
 {
   // TT qsr32 mret erratum: if the mret is skipped, jump back to retry it.
-  // The # is due to testing regex shenanigans about labels
   if (riscv_tt_fix_mret > 0)
-    return "#\n""1:\tmret; j 1b";
+    return "\n1:\tmret; j 1b";
   return "mret";
 }
   [(set_attr "type" "ret")
