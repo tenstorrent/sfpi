@@ -35,7 +35,9 @@ along with GCC; see the file COPYING3.  If not see
 
 /* Quasar ROCC has two errata with addgen insns.
 
-   1) All addrgens that produce a value need a barrier before them.
+   1) All addrgens that produce a value need a barrier before them.  A
+   value-producing insn of any rocc unit (cmdbuf, scmdbuf, misc etc) can fill
+   the response fifo
 
    2) All addrgen_push insns need a barrier before the next addrgen to the same
    generator (first operand).
@@ -165,12 +167,18 @@ workaround_rocc (function *fn)
 	    continue;
 
 	  if (INSN_CODE (insn) == CODE_FOR_riscv_ttrocc_nop)
-	    barriered = true;
+	    {
+	      barriered = true;
+	      continue;
+	    }
 
 	  auto addrgen = get_attr_xtt_rocc_addrgen (insn);
 	  switch (addrgen)
 	    {
 	    case XTT_ROCC_ADDRGEN_NO:
+	      if (GET_CODE (PATTERN (insn)) == SET)
+		// A value-producing non-addrgen insn annuls a barrier
+		barriered = false;
 	      break;
 
 	    case XTT_ROCC_ADDRGEN_YES:
