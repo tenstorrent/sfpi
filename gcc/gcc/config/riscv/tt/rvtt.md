@@ -2947,12 +2947,12 @@
   [(unspec_volatile:XTT32SI [
      (match_operand:SI    0 "mem_or_0_operand"         "J,m,m")
      (match_operand:SI    1 "reg_or_const_int_operand" "n,n,??r")
-     (match_operand:SI    2 "reg_or_0_operand" "J,r,r")
+     (match_operand:SI    2 "reg_or_0_operand" "J,n,??r")
      ] UNSPECV_TTINSN)]
   "TARGET_XTT_TENSIX"
   "@
    .ttinsn\t%1
-   .ttinsn\t%1 # [%0] = %2
+   nop; nop; .ttinsn\t%1
    sw\t%1,%0"
   "&& false
    && GET_CODE (operands[0]) == MEM

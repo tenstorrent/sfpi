@@ -16,7 +16,6 @@ void foo (unsigned n) {
 **_Z3fooj:
 	.ttinsn	-1895825408
 **	lui	a5,%hi\(ibuf\)
-**	li	a4,-1895825408
-**	.ttinsn	-1895825408 # \[%lo\(ibuf\)\(a5\)\] = a4
+**	nop; nop; .ttinsn	-1895825408
 **	ret
 */
