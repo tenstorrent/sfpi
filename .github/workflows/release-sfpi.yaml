@@ -20,6 +20,16 @@ on:
         description: Enable checking
         type: boolean
         default: false
+      publish:
+        description: >-
+          Publish the .deb and .rpm packages to Cloudsmith after a secrets scan.
+          main is for final releases (X.Y.Z), testing is for release candidates
+        type: choice
+        options:
+          - none
+          - testing
+          - main
+        default: none
 
 run-name: ${{inputs.tag && 'Release' || 'Development'}} ${{inputs.tag || github.ref}}
 jobs:
@@ -175,3 +185,68 @@ jobs:
             build-*
             tests-*
             config-*
+
+  publish:
+    name: Publish to Cloudsmith
+    needs: release
+    if: ${{inputs.publish != 'none'}}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # Cloudsmith and Cycode sign-in with OIDC
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          path: pkg
+          pattern: SFPI-*-packages
+          merge-multiple: true
+      - name: Check the version
+        shell: bash
+        env:
+          PUBLISH: ${{inputs.publish}}
+          TAG: ${{inputs.tag}}
+        run: |
+          version=$(sed -n "s/^sfpi_version='\\([^']*\\)'\$/\\1/p" pkg/sfpi-version)
+          if [[ ! $version =~ ^[0-9A-Za-z][0-9A-Za-z._+~-]*$ ]]; then
+            echo "::error::Cannot read a valid sfpi_version from pkg/sfpi-version"
+            exit 1
+          fi
+          echo "Version: $version, tag: ${TAG:-none}, target: $PUBLISH"
+          if [[ $PUBLISH = main ]]; then
+            if [[ -z $TAG ]]; then
+              echo "::error::Publishing to main needs the tag input. Set tag to the release version."
+              exit 1
+            fi
+            if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Version $version is not X.Y.Z. Publish it to testing, not main."
+              exit 1
+            fi
+            if [[ $version != "$TAG" ]]; then
+              echo "::error::Built version $version is not the tag $TAG. Do not publish it to main."
+              exit 1
+            fi
+          fi
+          ls -l pkg/*.deb pkg/*.rpm
+      - name: Install tools for the scan
+        shell: bash
+        run: |
+          if ! command -v rpm2cpio >/dev/null || ! command -v rpm >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq rpm
+          fi
+      # Do not merge before the release package-publish-v1.0.0 exists.
+      - name: Scan and publish
+        uses: tenstorrent/.github/actions/package-publish@package-publish-v1.0.0
+        with:
+          files: |
+            pkg/*.deb
+            pkg/*.rpm
+          repository: ${{inputs.publish}}
+          deb-distributions: any-distro/any-version
+          rpm-distributions: any-distro/any-version
+          # In testing, a new build of the same version replaces the old one.
+          republish: ${{inputs.publish == 'testing'}}
+          sync-timeout-seconds: 1800
+          service-account: tt-github-action
+          cycode-client-id: ${{vars.CYCODE_CLIENT_ID}}
