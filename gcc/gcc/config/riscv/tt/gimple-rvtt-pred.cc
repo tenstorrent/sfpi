@@ -491,18 +491,15 @@ static bool expand_cond (call_vec_t &, unsigned &ix,
 			 gimple_stmt_iterator &leftmost, gimple_stmt_iterator &rightmost,
 			 tree var, gcall *sink, expand_flags flags);
 
-static tree
-insert_new_call (gimple_stmt_iterator &gsip, gcall *orig, gimple *new_stmt, tree lhs = nullptr)
+static void
+insert_new_call (gimple_stmt_iterator &gsip, gcall *orig, gimple *new_stmt)
 {
   // Make sure we don't swap the arguments
   gcc_checking_assert (rvtt_get_insn_data (orig)->id == rvtt_insn_data::sfpxcmp
 		       || rvtt_get_insn_data (orig)->id == rvtt_insn_data::sfpxlogic);
 
-  gimple_call_set_lhs (new_stmt, lhs);
   gimple_set_location (new_stmt, gimple_location (orig));
   gsi_insert_after (&gsip, new_stmt, GSI_NEW_STMT);
-
-  return lhs;
 }
 
 static void
@@ -546,22 +543,6 @@ emit_setcc (gimple_stmt_iterator &gsip, gcall *orig, tree in,
   insert_new_call (gsip, orig, new_stmt);
 }
 
-
-static void
-emit_false (gimple_stmt_iterator &right, gcall *cmp)
-{
-  // Disable all the lanes, it'd be nice if this could be propagated up.
-  auto *readlreg_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpreadlreg);
-  auto *readlreg_call = gimple_build_call (readlreg_insnd->decl (), 1,
-					   build_int_cst (unsigned_type_node, CREG_IDX_0));
-  auto *readlreg_var = make_ssa_name (TREE_TYPE (TREE_TYPE (readlreg_insnd->decl ())), readlreg_call);
-  insert_new_call (right, cmp, readlreg_call, readlreg_var);
-
-  // cst reg 0 is never not zero
-  emit_setcc (right, cmp, readlreg_var,
-	      SFPSETCC_MOD1_LREG_NE0, SFPSETCC_IMM_TYPE_INT);
-}
-
 static unsigned
 commute_cmp_args (unsigned op, rvtt_arg_info (&args)[2])
 {
@@ -600,8 +581,9 @@ expand_cmp_using_sub (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&a
 	  auto reg = build_int_cst (unsigned_type_node,
 				    TARGET_XTT_TENSIX_WH ? CREG_IDX_NEG_1 : CREG_IDX_1);
 	  gimple_call_set_arg (lreg_call, 0, reg);
-	  neg1 = insert_new_call (right, cmp, lreg_call,
-				  make_ssa_name (TREE_TYPE (args[0].get_arg ())));
+	  neg1 = make_ssa_name (TREE_TYPE (args[0].get_arg ()));
+	  gimple_call_set_lhs (lreg_call, neg1);
+	  insert_new_call (right, cmp, lreg_call);
 
 	  sub_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpmad);
 	  sub_mod = TARGET_XTT_TENSIX_WH ? 0 : SFPMAD_MOD1_BH_COMPL_A;
@@ -631,13 +613,13 @@ expand_cmp_using_sub (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&a
       gimple_call_set_arg (sub_call, sub_insnd->src_arg (bool (neg1) + 1), args[0].get_arg ());
       gimple_call_set_arg (sub_call, sub_insnd->mod_arg (),
 			   build_int_cst (unsigned_type_node, sub_mod));
-      tree lhs = nullptr;
       if (setcc_op >= 0)
 	{
-	  lhs = make_ssa_name (TREE_TYPE (args[0].get_arg ()), sub_call);
-	  args[0].set_arg (lhs);
+	  auto tmp = make_ssa_name (TREE_TYPE (args[0].get_arg ()));
+	  args[0].set_arg (tmp);
+	  gimple_set_lhs (sub_call, tmp);
 	}
-      insert_new_call (right, cmp, sub_call, lhs);
+      insert_new_call (right, cmp, sub_call);
     }
 
   if (setcc_op >= 0)
@@ -739,31 +721,6 @@ precondition (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&args)[2],
   if (type > SFPXCMP_MOD1_TYPE_INT)
     return false;
 
-  if (args[0].is_cst () && args[1].is_cst ())
-    {
-      // Both constant. fold it
-      bool res = false;
-      if ((op | (SFPXCMP_MOD1_CC_EQ ^ SFPXCMP_MOD1_CC_NE)) == SFPXCMP_MOD1_CC_NE)
-	res = args[0].get_cst () == args[1].get_cst ();
-      else
-	{
-	  bool is_lt = op < SFPXCMP_MOD1_CC_EQ;
-	  if (type == SFPXCMP_MOD1_TYPE_UINT)
-	    res = args[!is_lt].get_cst () < args[is_lt].get_cst ();
-	  else
-	    res = int32_t (args[!is_lt].get_cst ()) < int32_t (args[is_lt].get_cst ());
-	  
-	}
-
-      if (op & (SFPXCMP_MOD1_CC_EQ ^ SFPXCMP_MOD1_CC_NE))
-	res = !res;
-
-      if (!res)
-	emit_false (right, cmp);
-
-      return true;
-    }
-
   bool x_ge_one = args[1].is_cst () && args[1].get_cst () == 1 && op == SFPXCMP_MOD1_CC_GE;
   if (x_ge_one || (args[0].is_cst () && args[0].get_cst () == 1 && op == SFPXCMP_MOD1_CC_LE))
     {
@@ -772,9 +729,9 @@ precondition (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&args)[2],
       auto *readlreg_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpreadlreg);
       auto *readlreg_call = gimple_build_call (readlreg_insnd->decl (), 1,
 					       build_int_cst (unsigned_type_node, CREG_IDX_0));
-      auto *readlreg_var = insert_new_call (right, cmp, readlreg_call,
-					    make_ssa_name (TREE_TYPE (TREE_TYPE (readlreg_insnd->decl ())),
-							   readlreg_call));
+      auto *readlreg_var = make_ssa_name (TREE_TYPE (TREE_TYPE (readlreg_insnd->decl ())), readlreg_call);
+      gimple_call_set_lhs (readlreg_call, readlreg_var);
+      insert_new_call (right, cmp, readlreg_call);
       args[x_ge_one] = readlreg_var;
       op = x_ge_one ? SFPXCMP_MOD1_CC_GT : SFPXCMP_MOD1_CC_LT;
     }
@@ -791,7 +748,17 @@ precondition (gimple_stmt_iterator &right, gcall *cmp, rvtt_arg_info (&args)[2],
 
 	case SFPXCMP_MOD1_CC_GT:
 	  {
-	    emit_false (right, cmp);
+	    // Disable all the lanes, it'd be nice if this could be propagated up.
+	    auto *readlreg_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpreadlreg);
+	    auto *readlreg_call = gimple_build_call (readlreg_insnd->decl (), 1,
+						     build_int_cst (unsigned_type_node, CREG_IDX_0));
+	    auto *readlreg_var = make_ssa_name (TREE_TYPE (TREE_TYPE (readlreg_insnd->decl ())), readlreg_call);
+	    gimple_call_set_lhs (readlreg_call, readlreg_var);
+	    insert_new_call (right, cmp, readlreg_call);
+
+	    // cst reg 0 is never not zero
+	    emit_setcc (right, cmp, readlreg_var,
+			SFPSETCC_MOD1_LREG_NE0, SFPSETCC_IMM_TYPE_INT);
 	  }
 	  return true;
 
@@ -993,20 +960,26 @@ expand_logical (call_vec_t &conds, unsigned &ix,
 
       auto *zero_call = gimple_build_call (readlreg_insnd->decl (), 1,
 					   build_int_cst (unsigned_type_node, CREG_IDX_0));
+      auto *zero_var = make_ssa_name (type, zero_call);
+      gimple_call_set_lhs (zero_call, zero_var);
       // A defect in the LV pass (#35446), means we have to place this in a
       // separate CC block.  LV pass needs to know about reading lregs directly
       // is not CC-reg affected.  For neatness prefer inserting at rightmost.
       // Fortunately our cstlreg/nv/concat/split fixups migrate this to the use
       // point so we don't reserve an lreg over the right evaluation.
-      auto *zero_var = insert_new_call (rhs_leftmost, call, zero_call, make_ssa_name (type, zero_call));
+      insert_new_call (rhs_leftmost, call, zero_call);
 
       auto *one_call = gimple_build_call (readlreg_insnd->decl (), 1,
 					  build_int_cst (unsigned_type_node, CREG_IDX_1));
-      auto *one_var = insert_new_call (rightmost, call, one_call, make_ssa_name (type, one_call));
+      auto *one_var = make_ssa_name (type, one_call);
+      gimple_call_set_lhs (one_call, one_var);
+      insert_new_call (rightmost, call, one_call);
 
       auto *assign_insnd = rvtt_get_insn_data (rvtt_insn_data::sfpassign_lv);
       auto *assign_call = gimple_build_call (assign_insnd->decl (), 2, zero_var, one_var);
-      auto *save_var = insert_new_call (rightmost, call, assign_call, make_ssa_name (type, assign_call));
+      auto *save_var =  make_ssa_name (type, assign_call);
+      gimple_call_set_lhs (assign_call, save_var);
+      insert_new_call (rightmost, call, assign_call);
 
       emit_pushc (rhs_leftmost, call);
       emit_popc (rightmost, call);
