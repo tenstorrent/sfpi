@@ -52,7 +52,6 @@ while [ "$#" -ne 0 ] ; do
         --test-gcc) dejagnu=true sim=true test_gcc=true ;;
         --test-tt) dejagnu=true test_tt=true ;;
         --tt-built) tt_built=true ;;
-        --version=*) sfpi_version="${1#*=}" ;;
         -*) echo "Unknown option '$1'" >&2 ; exit 2 ;;
         *) break ;;
     esac
@@ -67,7 +66,7 @@ BUILD=${BUILD:-build${cross_arch:+-$cross_arch}}
 # figure version, now we know tt_built
 if [[ -r $BUILD/version ]]; then
     source $BUILD/version
-elif [[ "$sfpi_version" == "" ]]; then
+else
     # match and exclude are globs, not regexes. This is close enough.
     if ! sfpi_version=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' \
                           --exclude '*-*' 2>/dev/null); then
@@ -123,8 +122,8 @@ elif [[ "$sfpi_version" == "" ]]; then
     if [[ $url != 'tenstorrent' ]]; then
         sfpi_version="$url-$sfpi_version"
     fi
+
 fi
-echo "INFO: Version: $sfpi_version"
 
 if [[ -n $sfpi_base ]]; then
     sfpi_base=${sfpi_version%%-*}
@@ -132,6 +131,27 @@ if [[ -n $sfpi_base ]]; then
         sfpi_base=
     fi
 fi
+
+# determine the previous release
+if [[ -z $sfpi_parent ]]; then
+    sfpi_parent=$sfpi_base
+    if [[ -z $sfpi_parent ]]; then
+	sfpi_parent=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' \
+			  --exclude '*-*' 'HEAD~' 2>/dev/null || true)
+	sfpi_parent=${sfpi_parent%%-*}
+    fi
+fi
+if [[ -z $sfpi_grandparent ]]; then
+    # determine grand parent too. We want this to enable continued
+    # development during the time a release is in the process of
+    # landing. At that point $sfpi_base will be a download, but perhaps
+    # not yet pointer to by metal.
+    sfpi_grandparent=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' \
+			   --exclude '*-*' $sfpi_parent'^' 2>/dev/null || true)
+    sfpi_grandparent=${sfpi_grandparent%%-*}
+fi
+
+echo "INFO: Version: $sfpi_version < $sfpi_parent < $sfpi_grandparent"
 
 # A toolchain for another arch (--cross-arch) is a Canadian cross:
 # built here, it runs on $cross_arch Linux and targets the Tensix.
@@ -319,6 +339,8 @@ if ! [[ -d $BUILD ]]; then
 sfpi_repo='${sfpi_repo%.git}'
 sfpi_version='$sfpi_version'
 sfpi_base='$sfpi_base'
+sfpi_parent='$sfpi_parent'
+sfpi_grandparent='$sfpi_grandparent'
 sfpi_build='$sfpi_build'
 sfpi_hashtype=sha256
 EOF
@@ -438,6 +460,23 @@ fi
 tests=$BUILD/tests
 eval $($BIN/sfpi-info.sh DIST <$BUILD/version)
 
+# add FAIL/UNRESOLVED/ERROR to global variables
+add_fails () {
+    local file="$1"
+    local ttfails=$(grep -c '^FAIL:' $file || true)
+    local ttunresolveds=$(grep -c '^UNRESOLVED:' $file || true)
+    local tterrors=$(grep -c '^ERROR:' $file || true)
+    if [[ $ttfails$ttunresolveds$tterrors != 000 ]]; then
+	grep '^FAIL:' $file || true
+        grep '^UNRESOLVED:' $file || true
+        grep '^ERROR:' $file || true
+        fails=$((fails + ttfails))
+        unresolveds=$((unresolveds + ttunresolveds))
+        errors=$((errors + tterrors))
+    fi
+    return 0
+}
+
 if $test_binutils; then
     testing=true
     rm -f $BUILD/stamps/check-binutils-newlib
@@ -448,9 +487,7 @@ if $test_binutils; then
         dst=$(basename -s .sum $sum)-${sfpi_arch}_${sfpi_dist}
         cp ${sum%sum}log $tests/$dst.log
         (set -x; nice $BIN/local-xfails.py --output $tests/$dst.sum --xfails xfails $sum)
-        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+	add_fails $tests/$dst.sum
     done
 fi
 
@@ -464,9 +501,7 @@ if $test_gcc; then
         dst=$(basename -s .sum $sum)-${sfpi_arch}_${sfpi_dist}
         cp ${sum%sum}log $tests/$dst.log
         (set -x; nice $BIN/local-xfails.py --output $tests/$dst.sum --xfails xfails $sum)
-        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+	add_fails $tests/$dst.sum
     done
 fi
 
@@ -479,9 +514,7 @@ if $test_tt; then
         dst=$cc-${sfpi_arch}_${sfpi_dist}
         cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.sum $tests/$dst.sum
         cp $BUILD/build-gcc-newlib-stage2/gcc/testsuite/$cc/$cc.log $tests/$dst.log
-        fails=$((fails + $(grep -c '^FAIL:' $tests/$dst.sum || true)))
-        unresolveds=$((unresolveds + $(grep -c '^UNRESOLVED:' $tests/$dst.sum || true)))
-        errors=$((errors + $(grep -c '^ERROR:' $tests/$dst.sum || true)))
+	add_fails $tests/$dst.sum
     done
 fi
 
