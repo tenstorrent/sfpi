@@ -118,20 +118,23 @@ if ! $txz_only; then
         esac
     done
 
+    # The highest GLIBC_x.y any shipped binary references. That is the real libc6 floor, and
+    # unlike the build host's installed version it is a property of what we are shipping.
+    readelf_prog=${cross_host:+$cross_host-}readelf
+    glibc_floor=$(find $BUILD/sfpi/compiler -type f -executable -exec file {} \; | \
+                      sed -e '/ELF ..-bit /{s/:.*//;p}' -e d | \
+                      xargs -r $readelf_prog --dyn-syms --wide 2>/dev/null | \
+                      grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sed -e 's/GLIBC_//' | \
+                      sort -V | tail -1)
+    echo "INFO: highest GLIBC_* referenced: ${glibc_floor:-none}"
+
     case $sfpi_pkg in
         deb|rpm)
             echo "INFO: Building $sfpi_pkg package for $sfpi_dist distro kinds"
             fpm_options=(-s dir -n sfpi -C $BUILD/sfpi --prefix /opt/tenstorrent/sfpi)
             fpm_arch=native
-            cross_pkg=
             if [[ -n $sfpi_cross_arch ]]; then
                 fpm_arch=$sfpi_cross_arch
-                # its libraries come from the cross compiler's packages
-                case $sfpi_cross_arch in
-                    x86_64) cross_pkg=-amd64-cross ;;
-                    aarch64) cross_pkg=-arm64-cross ;;
-                    *) cross_pkg=-$sfpi_cross_arch-cross ;;
-                esac
             fi
             fpm_options+=(--architecture $fpm_arch)
             fpm_options+=(--license "Apache 2.0/GPL 2,3/LGPL 2.1")
@@ -151,12 +154,17 @@ if ! $txz_only; then
             do
                 case $sfpi_dist in
                     debian)
-                        if version=$(dpkg-query -f '${Version}' -W ${pkg/:*/}$cross_pkg 2>/dev/null); then
-                            if [[ $version =~ ^([0-9]+:)?([0-9.]*) ]]; then
-                                version=${BASH_REMATCH[2]}
-                            else
-                                version=
-                            fi
+                        # A floor taken from the build host's installed packages describes the
+                        # builder, not the binaries: it refuses hosts that can run them
+                        # perfectly well. sfpi 8.7.0 aarch64 asked for libstdc++6 >= 12.3.0 and
+                        # so would not install on Debian 12 (12.2.0), though its binaries need
+                        # no versioned GLIBCXX_* at all. Give libc6 the floor its symbols
+                        # really require; every other package name already carries the SONAME
+                        # major that is its ABI constraint (libstdc++6, libisl23, libmpfr6).
+                        if [[ ${pkg/:*/} = libc6 ]]; then
+                            version=$glibc_floor
+                        else
+                            version=
                         fi
                         ;;
                     fedora)
@@ -169,7 +177,9 @@ if ! $txz_only; then
                         ;;
                 esac
                 if [[ -z "$version" ]]; then
-                    echo "WARNING: Cannot determine $pkg version used" >&2
+                    echo "INFO: $pkg (unversioned)"
+                    deb_deps+=(--depends "${pkg/:*/}")
+                    rpm_deps+=(--depends "${pkg/*:/}")
                 else
                     echo "INFO: $pkg >= $version"
                     deb_deps+=(--depends "${pkg/:*/} >= $version")
