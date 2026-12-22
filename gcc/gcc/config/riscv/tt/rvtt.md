@@ -1133,37 +1133,61 @@
    SFPIADD\t%0, %3, 0, %4
    SFPIADD\t%0, %3, 0, %4\t# LV:%2
    #"
-  "&& true"
+  "&& !omit_operand (operands[1], GET_MODE (operands[1]))"
   {
+    bool is_sub = INTVAL (operands[4]) & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST;
+    rtx insn = nullptr;
     if (TARGET_XTT_TENSIX_QSR
-        && find_reg_note (curr_insn, REG_UNUSED, operands[0])
-        && cstlreg_operand (operands[2], GET_MODE (operands[2])))
+        && find_reg_note (curr_insn, REG_UNUSED, operands[0]))
       {
-        emit_insn (gen_rvtt_sfpiadd_v_nv
-	  (operands[2], operands[3], operands[4]));
+        if (scstlreg_operand (operands[2], GET_MODE (operands[2])))
+	  insn = gen_rvtt_sfpiadd_v_unused (operands[2], operands[3], operands[4]);
+	else if (!is_sub && scstlreg_operand (operands[3], GET_MODE (operands[3])))
+	  insn = gen_rvtt_sfpiadd_v_unused (operands[3], operands[2], operands[4]);
+      }
+
+    if (!insn && noval_operand (operands[1], GET_MODE (operands[1])))
+      {
+        if (is_sub)
+          FAIL; // Nothing can change
+        insn = gen_rvtt_sfpiadd_v_2op (operands[0], operands[2], operands[3], operands[4]);
+      }
+    if (insn)
+      {
+        emit_insn (insn);
         DONE;
       }
 
-    if (noval_or_omit_operand (operands[1], GET_MODE (operands[1])))
-      FAIL; // No need to do anything
-
-    rvtt_merge_lv_src (&operands[1], &operands[2],
-        INTVAL (operands[4]) & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST
-	? nullptr : &operands[3]);
+    rvtt_merge_lv_src (&operands[1], &operands[2], is_sub ? nullptr : &operands[3]);
   }
   [(set_attr "type" "tensix")
-   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
+   (set (attr "xtt_nop_if_after")
+        (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
-(define_insn "rvtt_sfpiadd_v_nv"
+(define_insn "rvtt_sfpiadd_v_unused"
   [(unspec_volatile:XTT32SI [
-     (match_operand:XTT32SI 0 "cstlreg_operand" "xc")
+     (match_operand:XTT32SI 0 "scstlreg_operand" "xs")
      (match_operand:XTT32SI 1 "reg_or_cstlreg_operand" "xrxc")
      (match_operand:SI      2 "const_int_operand" "n")
      ] UNSPECV_SFPIADD)]
   "TARGET_XTT_TENSIX_QSR"
   "SFPIADD\t%0, %1, 0, %2"
   [(set_attr "type" "tensix")
-   (set (attr "xtt_nop_if_after") (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
+   (set (attr "xtt_nop_if_after")
+        (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
+
+(define_insn "rvtt_sfpiadd_v_2op"
+  [(set (match_operand:XTT32SI 0 "register_operand" "=xr")
+        (unspec_volatile:XTT32SI [
+	  (match_operand:XTT32SI 1 "reg_or_cstlreg_operand" "%0")
+          (match_operand:XTT32SI 2 "reg_or_cstlreg_operand" "xrxc")
+          (match_operand:SI      3 "const_int_operand" "n")
+	  ] UNSPECV_SFPIADD))]
+  "TARGET_XTT_TENSIX"
+  "SFPIADD\t%0, %2, 0, %3"
+  [(set_attr "type" "tensix")
+   (set (attr "xtt_nop_if_after")
+        (symbol_ref "xtt_nop_if_after (XTT_NOP_IF_AFTER_MAD_BH | XTT_NOP_IF_AFTER_MAD_QSR)"))])
 
 (define_expand "rvtt_sfpiadd_i"
   [(set (match_operand:XTT32SI 0 "register_operand")
@@ -1538,7 +1562,7 @@
     DONE;
   })
 
-(define_insn_and_split "rvtt_sfp<rvtt_logical_name>_lv_2op"
+(define_insn_and_rewrite "rvtt_sfp<rvtt_logical_name>_lv_2op"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr")
         (unspec_volatile:XTT32SI [
 	  (match_operand:XTT32SI 1 "reg_or_cstlreg_or_noval_or_omit_operand" "xn,xo,xrxc")
@@ -1552,18 +1576,13 @@
    SFP<rvtt_logical_insn>\t%0, %3\t# LV:%2
    #"
   "&& !omit_operand (operands[1], GET_MODE (operands[1]))"
-  [(const_int 0)]
   {
-    rtx new_insn = nullptr;
     if (noval_operand (operands[1], GET_MODE (operands[1])))
-      new_insn = gen_rvtt_sfp<rvtt_logical_name>_2op (operands[0], operands[2], operands[3]);
-    else
       {
-        rvtt_merge_lv_src (&operands[1], &operands[2], &operands[3]);
-        new_insn = gen_rvtt_sfp<rvtt_logical_name>_lv_2op (operands[0], operands[1], operands[2], operands[3]);
+        emit_insn (gen_rvtt_sfp<rvtt_logical_name>_2op (operands[0], operands[2], operands[3]));
+	DONE;
       }
-    emit_insn (new_insn);
-    DONE;
+    rvtt_merge_lv_src (&operands[1], &operands[2], &operands[3]);
   }
   [(set_attr "type" "tensix")])
 
