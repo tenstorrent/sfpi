@@ -99,13 +99,14 @@ jobs:
       native: build-x86_64-none
 
   release:
-    name: Artifacts
+    name: Release
     runs-on: ubuntu-26.04
     needs: [build, cross]
     if: ${{!cancelled() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.cross.result)}}
-    outputs:
-      packages: ${{steps.version.outputs.packages}}
-      version: ${{steps.version.outputs.version}}
+    permissions:
+      contents: write
+    concurrency:
+      group: create-release
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
@@ -120,12 +121,6 @@ jobs:
           path: pkg
           pattern: build-*
           merge-multiple: true
-      - name: Download tests
-        uses: actions/download-artifact@v8
-        with:
-          path: tst
-          pattern: tests-*
-          merge-multiple: true
       - name: Create sfpi-version
         id: version
         shell: bash
@@ -134,77 +129,22 @@ jobs:
           source pkg/sfpi-version
           mv pkg/sfpi-version pkg/sfpi_${sfpi_version}_version
           rm pkg/sfpi_*.version
-          echo "### $sfpi_version [$sfpi_build]" >>$GITHUB_STEP_SUMMARY
-          echo version=${sfpi_version//./_} >>$GITHUB_ENV
-          echo sfpi_base=${sfpi_base:-} >>$GITHUB_ENV
-          echo packages=SFPI-${sfpi_version//./_}-packages >>$GITHUB_OUTPUT
-          echo version=$sfpi_version >>$GITHUB_OUTPUT
-      - name: Upload release
-        uses: actions/upload-artifact@v6
-        with:
-          name: SFPI-${{env.version}}-packages
-          path: pkg/*
-      - name: Upload tests
-        uses: actions/upload-artifact@v6
-        with:
-          name: SFPI-${{env.version}}-tests
-          path: tst/*
+          {
+            echo VERSION=$sfpi_version
+            echo BUILD=$sfpi_build
+            echo INCREMENTAL=${sfpi_base}
+          } >>$GITHUB_ENV
       - name: Gather configs
         uses: actions/download-artifact@v8
         with:
           path: cfg
           pattern: config-*
           merge-multiple: true
-      - name: Show full
-        shell: bash
-        run: >
-          [[ ${sfpi_base} ]]
-          && echo "***INCREMENTAL BUILD***" >>$GITHUB_STEP_SUMMARY
-          || true
-      - name: Show checking
-        shell: bash
-        if: ${{inputs.tag == '' && inputs.checking}}
-        run: echo "***CHECKING BUILD***" >>$GITHUB_STEP_SUMMARY
-      - name: Show release
-        shell: bash
-        if: ${{inputs.tag != '' || inputs.full && inputs.all && !inputs.checking}}
-        run: echo "***RELEASE BUILD***" >>$GITHUB_STEP_SUMMARY
-      - name: Show configs
-        shell: bash
-        run: |
-          for file in cfg/config-*; do
-            echo "* $(cat $file)" >>$GITHUB_STEP_SUMMARY
-          done
-      - name: Remove intermediate artifacts
-        uses: geekyeggo/delete-artifact@v6
-        with:
-          name: |
-            build-*
-            tests-*
-            config-*
-
-  publish:
-    name: Create release
-    runs-on: ubuntu-26.04
-    needs: release
-    if: ${{!cancelled() && needs.release.result == 'success' && github.repository == 'tenstorrent/sfpi'}}
-    permissions:
-      contents: write
-    concurrency:
-      group: create-release
-    steps:
-      - name: Download release
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{needs.release.outputs.packages}}
-          path: pkg
       - name: Create release
         shell: bash
         env:
           GH_TOKEN: ${{github.token}}
           TAG: ${{inputs.tag}}
-          CHECKING: ${{inputs.tag == '' && inputs.checking}}
-          VERSION: ${{needs.release.outputs.version}}
         run: |
           # All checks come first, then any delete, then the create
           if [[ -n $TAG ]]; then
@@ -258,25 +198,31 @@ jobs:
 
           run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
           if [[ -n $TAG ]]; then
-            notes=$(printf '%s\n\n' "SFPI $VERSION" "Run: $run_url")
-            url=$(gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            notes=$(printf '%s\n' "SFPI $VERSION" "Run: $run_url")
+            url=$(gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
                     --title "$VERSION" --notes "$notes" pkg/*)
           else
             if $replace; then
               echo "Replacing release $VERSION"
               gh release delete "$VERSION" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
             fi
-            checking=
-            if [[ $CHECKING == true ]]; then
-              checking="Checking build (GCC internal checking enabled)."
-            fi
-            notes=$(printf '%s\n\n' "Test build, not a release. Do not deploy." ${checking:+"$checking"} \
+            notes=$(printf '%s\n' "***Test build, not a release. Do not deploy.***" \
                       "$marker" "Commit: $GITHUB_SHA" "Run: $run_url")
             url=$(gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
                     --latest=false --title "$VERSION" --notes "$notes" pkg/*)
           fi
           {
-            echo "### Release [$VERSION]($url)"
+            echo "### Release [$VERSION]($url) [$BUILD]"
+            if [[ $INCREMENTAL ]]; then
+              echo "***INCREMENTAL BUILD***"
+            fi
+            if [[ ${{inputs.tag == '' && inputs.checking}} == true ]]; then
+              echo "***CHECKING BUILD***"
+            fi
+            for file in cfg/config-*; do
+              echo "* $(cat $file)"
+            done
+            echo
             echo "Use this as tt-metal's \`tt_metal/sfpi-version\`."
             echo '```'
             cat "pkg/sfpi_${VERSION}_version"
