@@ -132,7 +132,7 @@ jobs:
         run: |
           scripts/sfpi-info.sh MERGE pkg/sfpi_*.version >pkg/sfpi-version
           source pkg/sfpi-version
-          mv pkg/sfpi-version pkg/sfpi-version-$sfpi_version
+          mv pkg/sfpi-version pkg/sfpi_${sfpi_version}_version
           rm pkg/sfpi_*.version
           echo "### $sfpi_version [$sfpi_build]" >>$GITHUB_STEP_SUMMARY
           echo version=${sfpi_version//./_} >>$GITHUB_ENV
@@ -279,6 +279,6 @@ jobs:
             echo "### Release [$VERSION]($url)"
             echo "Use this as tt-metal's \`tt_metal/sfpi-version\`."
             echo '```'
-            cat "pkg/sfpi-version-$VERSION"
+            cat "pkg/sfpi_${VERSION}_version"
             echo '```'
           } >>$GITHUB_STEP_SUMMARY
