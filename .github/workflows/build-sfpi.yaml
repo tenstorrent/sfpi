@@ -92,7 +92,7 @@ jobs:
           path: native
       - name: Build Toolchain
         run: >
-          scripts/build.sh --gdb --tt-built --small
+          scripts/build.sh --gdb ${{github.repository == 'tenstorrent/sfpi' && '--tt-built' || null}} --small
           ${{inputs.native != '' && format('--cross-arch={0} --dir=build --native=native', inputs.arch) || null}}
           ${{inputs.full && '--full' || null}}
           ${{!inputs.checking && '--checking=release' || null}}
@@ -110,7 +110,9 @@ jobs:
           $SUDO apt-get -y install qemu-user-static
           scripts/cross-test.sh --dir=build
       - name: Package toolchain
-        run: scripts/release.sh --ci --tt-built ${{!inputs.txz && '--no-txz' || null}}
+        run: >
+          scripts/release.sh --ci ${{github.repository == 'tenstorrent/sfpi' && '--tt-built' || null}}
+          ${{!inputs.txz && '--no-txz' || null}}
       - name: Upload artifacts
         uses: actions/upload-artifact@v6
         with:
