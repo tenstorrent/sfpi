@@ -3133,6 +3133,8 @@ riscv_multi_subset_supports (riscv_parse_subset_t *rps,
       return riscv_subset_supports (rps, "xtttensixqsr");
     case INSN_CLASS_XTTTENSIXWH:
       return riscv_subset_supports (rps, "xtttensixwh");
+    case INSN_CLASS_XTTZBKB:
+      return riscv_subset_supports (rps, "xttzbkb");
     case INSN_CLASS_XVENTANACONDOPS:
       return riscv_subset_supports (rps, "xventanacondops");
     case INSN_CLASS_XSFVCP:
@@ -3493,6 +3495,8 @@ riscv_multi_subset_supports_ext (riscv_parse_subset_t *rps,
       return "xtttensixqsr";
     case INSN_CLASS_XTTTENSIXWH:
       return "xtttensixwh";
+    case INSN_CLASS_XTTZBKB:
+      return "xttzbkb";
     case INSN_CLASS_XSFCEASE:
       return "xsfcease";
     case INSN_CLASS_XSFVQMACCQOQ:

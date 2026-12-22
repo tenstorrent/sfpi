@@ -32,6 +32,9 @@ RISCV_BUILTIN (unzip, "unzip", RISCV_USI_FTYPE_USI, crypto_zbkb32, ECF_PURE),
 RISCV_BUILTIN (brev8_si, "brev8_32", RISCV_USI_FTYPE_USI, crypto_zbkb_xtt_zbkb, ECF_PURE),
 RISCV_BUILTIN (brev8_di, "brev8_64", RISCV_UDI_FTYPE_UDI, crypto_zbkb64, ECF_PURE),
 
+// XTTZBKB
+RISCV_BUILTIN (grevi_si, "grevi_32", RISCV_USI_FTYPE_USI_UQI, xtt_zbkb32, ECF_PURE),
+
 // ZBKX
 RISCV_BUILTIN (xperm4_si, "xperm4", RISCV_USI_FTYPE_USI_USI, crypto_zbkx32, ECF_PURE),
 RISCV_BUILTIN (xperm4_di, "xperm4", RISCV_UDI_FTYPE_UDI_UDI, crypto_zbkx64, ECF_PURE),
