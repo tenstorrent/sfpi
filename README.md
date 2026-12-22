@@ -162,10 +162,10 @@ the submodules, their locations and hashes.
   more releases.  You will probably have to edit the created file to
   adjust the sfpi_url value.
 
-  Upload the release files and sfpi-version to a github
-  release. You'll want to set the version tag to be the same as the
-  version string created during the build process (and mentioned in
-  the sfpi-version file)
+  Upload the release files, and the sfpi-version file named as
+  `sfpi-version-$VERSION`, to a github release. You'll want to set the
+  version tag to be the same as the version string created during the
+  build process (and mentioned in the sfpi-version file)
 
   Users may automate downloading by augmenting their cmake `CMakeLists.txt`
   file with something like:

@@ -105,6 +105,7 @@ jobs:
     if: ${{!cancelled() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.cross.result)}}
     outputs:
       packages: ${{steps.version.outputs.packages}}
+      version_file: ${{steps.version.outputs.version_file}}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
@@ -129,13 +130,15 @@ jobs:
         id: version
         shell: bash
         run: |
-          scripts/sfpi-info.sh MERGE pkg/sfpi_*.version >pkg/sfpi-version
-          source pkg/sfpi-version
+          scripts/sfpi-info.sh MERGE pkg/sfpi_*.version >sfpi-version
+          source sfpi-version
           rm pkg/sfpi_*.version
+          mv sfpi-version pkg/sfpi-version-$sfpi_version
           echo "### $sfpi_version [$sfpi_build]" >>$GITHUB_STEP_SUMMARY
           echo version=${sfpi_version//./_} >>$GITHUB_ENV
           echo sfpi_base=${sfpi_base:-} >>$GITHUB_ENV
           echo packages=SFPI-${sfpi_version//./_}-packages >>$GITHUB_OUTPUT
+          echo version_file=sfpi-version-$sfpi_version >>$GITHUB_OUTPUT
       - name: Upload release
         uses: actions/upload-artifact@v6
         with:
@@ -201,11 +204,12 @@ jobs:
           GH_TOKEN: ${{github.token}}
           TAG: ${{inputs.tag}}
           CHECKING: ${{inputs.tag == '' && inputs.checking}}
+          VERSION_FILE: pkg/${{needs.release.outputs.version_file}}
         run: |
           # All checks come first, then any delete, then the create
-          version=$(sed -n -E "s/^sfpi_version='([^']*)'\$/\1/p" pkg/sfpi-version)
+          version=$(sed -n -E "s/^sfpi_version='([^']*)'\$/\1/p" "$VERSION_FILE")
           if [[ -z $version ]]; then
-            echo "::error::No sfpi_version in sfpi-version"
+            echo "::error::No sfpi_version in $VERSION_FILE"
             exit 1
           fi
           if [[ -n $TAG ]]; then
@@ -280,6 +284,6 @@ jobs:
             echo "### Release [$version]($url)"
             echo "Use this as tt-metal's \`tt_metal/sfpi-version\`."
             echo '```'
-            cat pkg/sfpi-version
+            cat "$VERSION_FILE"
             echo '```'
           } >>$GITHUB_STEP_SUMMARY
