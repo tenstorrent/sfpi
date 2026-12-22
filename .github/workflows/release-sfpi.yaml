@@ -105,6 +105,7 @@ jobs:
     if: ${{!cancelled() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.cross.result)}}
     outputs:
       packages: ${{steps.version.outputs.packages}}
+      version: ${{steps.version.outputs.version}}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
@@ -131,11 +132,13 @@ jobs:
         run: |
           scripts/sfpi-info.sh MERGE pkg/sfpi_*.version >pkg/sfpi-version
           source pkg/sfpi-version
+          mv pkg/sfpi-version pkg/sfpi_${sfpi_version}_version
           rm pkg/sfpi_*.version
           echo "### $sfpi_version [$sfpi_build]" >>$GITHUB_STEP_SUMMARY
           echo version=${sfpi_version//./_} >>$GITHUB_ENV
           echo sfpi_base=${sfpi_base:-} >>$GITHUB_ENV
           echo packages=SFPI-${sfpi_version//./_}-packages >>$GITHUB_OUTPUT
+          echo version=$sfpi_version >>$GITHUB_OUTPUT
       - name: Upload release
         uses: actions/upload-artifact@v6
         with:
@@ -201,31 +204,27 @@ jobs:
           GH_TOKEN: ${{github.token}}
           TAG: ${{inputs.tag}}
           CHECKING: ${{inputs.tag == '' && inputs.checking}}
+          VERSION: ${{needs.release.outputs.version}}
         run: |
           # All checks come first, then any delete, then the create
-          version=$(sed -n -E "s/^sfpi_version='([^']*)'\$/\1/p" pkg/sfpi-version)
-          if [[ -z $version ]]; then
-            echo "::error::No sfpi_version in sfpi-version"
-            exit 1
-          fi
           if [[ -n $TAG ]]; then
-            if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::$version is not an X.Y.Z release version"
+            if ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::$VERSION is not an X.Y.Z release version"
               exit 1
             fi
-            if [[ $version != "$TAG" ]]; then
-              echo "::error::Built version $version does not match tag $TAG"
+            if [[ $VERSION != "$TAG" ]]; then
+              echo "::error::Built version $VERSION does not match tag $TAG"
               exit 1
             fi
           else
             # A branch head on a release tag builds that release, which the tag input publishes
-            if [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::notice::Build is release version $version, nothing was published, set the tag input to $version to release it"
-              echo "Build is release version $version, nothing was published. Set the tag input to $version to release it." >>$GITHUB_STEP_SUMMARY
+            if [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::notice::Build is release version $VERSION, nothing was published, set the tag input to $VERSION to release it"
+              echo "Build is release version $VERSION, nothing was published. Set the tag input to $VERSION to release it." >>$GITHUB_STEP_SUMMARY
               exit 0
             fi
-            if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-[A-Za-z0-9._-]+$ ]]; then
-              echo "::error::$version is not a test release version"
+            if ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-[A-Za-z0-9._-]+$ ]]; then
+              echo "::error::$VERSION is not a test release version"
               exit 1
             fi
             # Never publish an older commit over a newer one
@@ -240,32 +239,32 @@ jobs:
             # Replace an existing release only if this branch created it
             marker="Branch: $GITHUB_REF_NAME"
             replace=false
-            if body=$(gh release view "$version" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null); then
+            if body=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null); then
               if ! grep -qxF "$marker" <<<"${body//$'\r'/}"; then
-                echo "::error::Release $version belongs to another branch, delete it by hand to replace it"
+                echo "::error::Release $VERSION belongs to another branch, delete it by hand to replace it"
                 exit 1
               fi
               replace=true
             # A tag with no release has no branch marker to check
-            elif err=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" --silent 2>&1); then
-              echo "::error::Tag $version has no release so its owner is unknown, delete it by hand to create the release"
+            elif err=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --silent 2>&1); then
+              echo "::error::Tag $VERSION has no release so its owner is unknown, delete it by hand to create the release"
               exit 1
             elif [[ $err != *'(HTTP 404)'* ]]; then
               echo "$err"
-              echo "::error::Lookup of tag $version failed"
+              echo "::error::Lookup of tag $VERSION failed"
               exit 1
             fi
           fi
 
           run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
           if [[ -n $TAG ]]; then
-            notes=$(printf '%s\n\n' "SFPI $version" "Run: $run_url")
-            url=$(gh release create "$version" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-                    --title "$version" --notes "$notes" pkg/*)
+            notes=$(printf '%s\n\n' "SFPI $VERSION" "Run: $run_url")
+            url=$(gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+                    --title "$VERSION" --notes "$notes" pkg/*)
           else
             if $replace; then
-              echo "Replacing release $version"
-              gh release delete "$version" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+              echo "Replacing release $VERSION"
+              gh release delete "$VERSION" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
             fi
             checking=
             if [[ $CHECKING == true ]]; then
@@ -273,13 +272,13 @@ jobs:
             fi
             notes=$(printf '%s\n\n' "Test build, not a release. Do not deploy." ${checking:+"$checking"} \
                       "$marker" "Commit: $GITHUB_SHA" "Run: $run_url")
-            url=$(gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-                    --latest=false --title "$version" --notes "$notes" pkg/*)
+            url=$(gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+                    --latest=false --title "$VERSION" --notes "$notes" pkg/*)
           fi
           {
-            echo "### Release [$version]($url)"
+            echo "### Release [$VERSION]($url)"
             echo "Use this as tt-metal's \`tt_metal/sfpi-version\`."
             echo '```'
-            cat pkg/sfpi-version
+            cat "pkg/sfpi_${VERSION}_version"
             echo '```'
           } >>$GITHUB_STEP_SUMMARY

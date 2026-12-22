@@ -155,14 +155,14 @@ the submodules, their locations and hashes.
   releasing on several hosts):
 
 ```
-  scripts/sfpi-info.sh MERGE $VERSION_FILES
+  scripts/sfpi-info.sh MERGE $VERSION_FILES >sfpi-version
 ```
 
   Where `$VERSION_FILES` are the `.version` files created by one or
   more releases.  You will probably have to edit the created file to
   adjust the sfpi_url value.
 
-  Upload the release files and sfpi-version to a github
+  Upload the release files, and the `sfpi-version` file, to a github
   release. You'll want to set the version tag to be the same as the
   version string created during the build process (and mentioned in
   the sfpi-version file)
