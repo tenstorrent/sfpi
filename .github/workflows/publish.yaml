@@ -1,0 +1,91 @@
+name: "Publish"
+
+# Publish the .deb and .rpm packages of an SFPI release to Cloudsmith,
+# after a secrets scan. The packages are those of the GitHub release
+# that "Release SFPI" created for the version.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+        description: Release version to publish (X.Y.Z)
+        type: string
+      testing:
+        description: Publish to the testing repository, replacing any package of the same version. Untick to publish to main
+        type: boolean
+        default: true
+
+run-name: Publish ${{inputs.version}}${{inputs.testing && ' to testing' || ''}}
+jobs:
+  publish:
+    name: Publish to Cloudsmith
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # Cloudsmith and Cycode sign-in with OIDC
+    concurrency:
+      group: publish-${{inputs.version}}
+    steps:
+      - name: Download packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{github.token}}
+          VERSION: ${{inputs.version}}
+        run: |
+          if [[ ! $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version $VERSION is not X.Y.Z"
+            exit 1
+          fi
+          if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null; then
+            echo "::error::There is no release $VERSION"
+            exit 1
+          fi
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir pkg \
+            --pattern sfpi-version --pattern '*.deb' --pattern '*.rpm'
+          version=$(sed -n -E "s/^sfpi_version='([^']*)'\$/\1/p" pkg/sfpi-version)
+          if [[ $version != "$VERSION" ]]; then
+            echo "::error::Release $VERSION contains version ${version:-none}"
+            exit 1
+          fi
+          shopt -s nullglob
+          debs=(pkg/*.deb)
+          rpms=(pkg/*.rpm)
+          if (( ! ${#debs[@]} || ! ${#rpms[@]} )); then
+            echo "::error::Release $VERSION has no .deb or no .rpm packages"
+            exit 1
+          fi
+          ls -l pkg
+      - name: Install tools for the scan
+        shell: bash
+        run: |
+          if ! command -v rpm2cpio >/dev/null || ! command -v rpm >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq rpm
+          fi
+      - name: Scan and publish
+        uses: tenstorrent/.github/actions/package-publish@package-publish-v1.0.0
+        with:
+          files: |
+            pkg/*.deb
+            pkg/*.rpm
+          repository: ${{inputs.testing && 'testing' || 'main'}}
+          deb-distributions: any-distro/any-version
+          rpm-distributions: any-distro/any-version
+          # In testing, a package of the same version replaces the old one. main never replaces one.
+          republish: ${{inputs.testing}}
+          sync-timeout-seconds: 1800
+          service-account: tt-github-action
+          cycode-client-id: ${{vars.CYCODE_CLIENT_ID}}
+      - name: Summary
+        shell: bash
+        env:
+          VERSION: ${{inputs.version}}
+          REPOSITORY: ${{inputs.testing && 'testing' || 'main'}}
+        run: |
+          {
+            echo "### Published $VERSION to Cloudsmith $REPOSITORY"
+            for file in pkg/*.deb pkg/*.rpm; do
+              echo "* ${file#pkg/}"
+            done
+          } >>$GITHUB_STEP_SUMMARY
