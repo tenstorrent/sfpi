@@ -150,22 +150,22 @@ the submodules, their locations and hashes.
 
 4) Making the release available (from github)
 
-  Create an `sfpi-version` file from the hash files generated during
+  Create an `sfpi-version-$VERSION` file from the hash files generated during
   the release process (you may have several, by building and
   releasing on several hosts):
 
 ```
-  scripts/sfpi-info.sh MERGE $VERSION_FILES
+  scripts/sfpi-info.sh MERGE $VERSION_FILES >sfpi-version-$VERSION
 ```
 
   Where `$VERSION_FILES` are the `.version` files created by one or
   more releases.  You will probably have to edit the created file to
   adjust the sfpi_url value.
 
-  Upload the release files and sfpi-version to a github
-  release. You'll want to set the version tag to be the same as the
-  version string created during the build process (and mentioned in
-  the sfpi-version file)
+  Upload the release files, and the sfpi-version-$VERSION` file, to a
+  github release. You'll want to set the version tag to be the same as
+  the version string created during the build process (and mentioned
+  in the sfpi-version file)
 
   Users may automate downloading by augmenting their cmake `CMakeLists.txt`
   file with something like:
