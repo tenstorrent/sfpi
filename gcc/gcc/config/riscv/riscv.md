@@ -2153,7 +2153,7 @@
 	(unspec:SI
 	    [(match_operand:ANYF 1 "register_operand" " f")]
 	    UNSPEC_LRINT))]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
 {
   if (TARGET_64BIT)
     {
@@ -2172,7 +2172,7 @@
 	(unspec:SI
 	    [(match_operand:ANYF 1 "register_operand" " f")]
 	    UNSPEC_LRINT))]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
   "fcvt.w.<ANYF:fmt> %0,%1,dyn"
   [(set_attr "type" "fcvt_f2i")
    (set_attr "mode" "<ANYF:MODE>")])
@@ -2202,7 +2202,7 @@
 	(unspec:SI
 	    [(match_operand:ANYF 1 "register_operand" " f")]
     ROUND))]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
 {
   if (TARGET_64BIT)
     {
@@ -2221,7 +2221,7 @@
 	(unspec:SI
 	    [(match_operand:ANYF 1 "register_operand" " f")]
     ROUND))]
-  "TARGET_HARD_FLOAT || TARGET_ZFINX"
+  "(TARGET_HARD_FLOAT || TARGET_ZFINX) && !TARGET_XTT_FBH"
   "fcvt.w.<ANYF:fmt> %0,%1,<round_rm>"
   [(set_attr "type" "fcvt_f2i")
    (set_attr "mode" "<ANYF:MODE>")])
@@ -2264,7 +2264,8 @@
   "(TARGET_HARD_FLOAT
     && (TARGET_ZFA || flag_fp_int_builtin_inexact || !flag_trapping_math)
     && (TARGET_ZFA || TARGET_64BIT || <ANYF:MODE>mode != DFmode)
-    && (TARGET_ZFA || <ANYF:MODE>mode != HFmode))"
+    && (TARGET_ZFA || <ANYF:MODE>mode != HFmode)
+    && !TARGET_XTT_FBH)"
 {
   if (TARGET_ZFA)
     emit_insn (gen_<round_pattern><ANYF:mode>_zfa2 (operands[0],

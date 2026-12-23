@@ -1358,6 +1358,12 @@ riscv*-*-freebsd*)
 	;;
 riscv*-*-*)
 	tmake_file="${tmake_file} riscv/t-softfp${host_address} t-softfp riscv/t-elf riscv/t-elf${host_address}"
+	case ${host} in
+	*-tt-*)
+		# Must follow t-softfp32 and precede t-softfp.
+		tmake_file="`echo ${tmake_file} | sed 's+ t-softfp + riscv/tt/t-softfp-tt t-softfp +'`"
+		;;
+	esac
 	extra_parts="$extra_parts crtbegin.o crtend.o crti.o crtn.o"
 	;;
 rs6000-ibm-aix4.[3456789]* | powerpc-ibm-aix4.[3456789]*)

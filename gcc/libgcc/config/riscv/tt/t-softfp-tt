@@ -1,0 +1,11 @@
+# Tenstorrent soft-fp additions.  Must follow riscv/t-softfp32 and
+# precede t-softfp.
+
+# xttfbh has single-precision hardware, but no float to integer
+# conversion instructions (because any such insns always RNE).
+# Enable fixsfsi in hard float mode.
+ifdef ABI_SINGLE
+ifneq (,$(findstring __riscv_xttfbh,$(shell $(gcc_compile_bare) -dM -E - </dev/null)))
+softfp_extras += fixsfsi
+endif
+endif
