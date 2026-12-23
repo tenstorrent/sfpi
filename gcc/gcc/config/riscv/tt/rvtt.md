@@ -1488,8 +1488,7 @@
   auto opc = const0_rtx;
   auto enc = const0_rtx;
   auto insn = const0_rtx;
-  auto imm = operands[4];
-  if (!CONST_INT_P (imm))
+  if (!CONST_INT_P (operands[4]))
     {
       // This should have been expanded at by synth-expand
       gcc_assert (<rvtt_set_op> != UNSPECV_SFPSETMAN);
@@ -1502,26 +1501,25 @@
         : (gcc_unreachable (), 0);
       opc = GEN_INT (op);
       enc = GEN_INT (rvtt_synth (UINTVAL (operands[6])).src_shift (8).dst_shift (4));
-      imm = rvtt_gen_rtx_noval (GET_MODE (imm));
       insn = operands[5];
     }
 
   emit_insn (gen_rvtt_sfpset<rvtt_set_name>_i_lv_int
     (operands[0], mem, opc, enc, insn,
-     operands[3], operands[2], imm, operands[7], const0_rtx));
+     operands[3], operands[2], operands[4], operands[7], const0_rtx));
   DONE;
 })
 
-(define_insn "rvtt_sfpset<rvtt_set_name>_i_lv_int"
+(define_insn_and_rewrite "rvtt_sfpset<rvtt_set_name>_i_lv_int"
   [(set (match_operand:XTT32SI 0 "register_operand" "=xr,xr,xr,xr,xr,xr")
         (unspec_volatile:XTT32SI [
-          (match_operand:SI    1 "mem_or_0_operand"  "J,J,m,m,m,m")
-          (match_operand:SI    2 "const_int_operand" "J,J,n,n,n,n") ;; opcode
-          (match_operand:SI    3 "const_int_operand" "J,J,n,n,n,n") ;; id, src & dst shifts
-          (match_operand:SI    4 "reg_or_0_operand"  "J,J,r,r,r,r") ;; insn
+          (match_operand:SI    1 "mem_or_0_operand"  "X,X,m,m,m,m")
+          (match_operand:SI    2 "const_int_operand" "X,X,n,n,n,n") ;; opcode
+          (match_operand:SI    3 "const_int_operand" "X,X,n,n,n,n") ;; id, src & dst shifts
+          (match_operand:SI    4 "reg_or_0_operand"  "X,X,r,r,r,r") ;; insn
           (match_operand:XTT32SI 5 "reg_or_cstlreg_operand" "xrxc,xrxc,xrxc,xrxc,xrxc,xrxc") ;; src
           (match_operand:XTT32SI 6 "reg_or_cstlreg_or_noval_operand" "xn,0,xn,0,xn,0") ;; lv
-          (match_operand:SI    7 "const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
+          (match_operand:SI    7 "reg_or_const_int_or_noval_operand" "n,n,xn,xn,xn,xn") ;; imm
           (match_operand:SI    8 "const_int_operand" "n,n,n,n,n,n")
           ] rvtt_set_op))
    (use (match_operand:SI  9 "const_int_operand" "J,J,k01,k01,J,J"))
@@ -1533,6 +1531,18 @@
       ? "SFPSET<rvtt_set_insn>\t%0, %5, %7, %8\t# LV:%6"
       : "SFPSET<rvtt_set_insn>\t%0, %5, %7, %8",
       operands, true, 10);
+  }
+  "&& GET_CODE (operands[1]) == MEM && !noval_operand (operands[7], GET_MODE (operands[7]))"
+  {
+    if (CONST_INT_P (operands[7]))
+      {
+        operands[1] = const0_rtx;
+        operands[2] = const0_rtx;
+        operands[3] = const0_rtx;
+        operands[4] = const0_rtx;
+      }
+    else
+      operands[7] = rvtt_gen_rtx_noval (GET_MODE (operands[7]));
   }
   [(set_attr "type" "tensix")])
 

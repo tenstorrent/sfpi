@@ -6,7 +6,8 @@
 
 extern volatile unsigned long ibuf[];
 
-// { dg-final { scan-rtl-dump-times {\(reg[^\n]*\)\s*\(const_int [^\n]*\)\s*\] UNSPECV_SFPLOADI} 2 "expand" } }
+// Two from the sfploadi tests, four from the sfpsetman tests below.
+// { dg-final { scan-rtl-dump-times {\(reg[^\n]*\)\s*\(const_int [^\n]*\)\s*\] UNSPECV_SFPLOADI} 6 "expand" } }
 void sfploadi (unsigned n) {
   unsigned a = n, b = n, v = a - b + 0x123;
 
@@ -140,6 +141,108 @@ void sfpaddi_lv (unsigned n) {
 **_Z10sfpaddi_lvj:
 **	# READ L0
 **	SFPADDI	L0, 288, 0	# LV:L0
+**	# WRITE L0
+**	ret
+*/
+
+// { dg-final { scan-rtl-dump-times {\(reg[^\n]*\)\s*\(const_int [^\n]*\s*\] UNSPECV_SFPSETEXP\)} 2 "expand" } }
+void sfpsetexp_i (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x23;
+
+  r = __builtin_rvtt_sfpsetexp_i (ibuf, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z11sfpsetexp_ij:
+**	# READ L0
+**	SFPSETEXP	L0, L0, 35, 1
+**	# WRITE L0
+**	ret
+*/
+
+void sfpsetexp_i_lv (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x23;
+
+  r = __builtin_rvtt_sfpsetexp_i_lv (ibuf, r, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z14sfpsetexp_i_lvj:
+**	# READ L0
+**	SFPSETEXP	L0, L0, 35, 1	# LV:L0
+**	# WRITE L0
+**	ret
+*/
+
+// A non-constant sfpsetman immediate is expanded to an sfploadi
+// pair and sfpsetman_v before RTL, so it is never dynamic.
+void sfpsetman_i (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x123;
+
+  r = __builtin_rvtt_sfpsetman_i (ibuf, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z11sfpsetman_ij:
+**	# READ L0
+**	SFPLOADI	L1, 291, 2
+**	SFPLOADI	L1, 0, 8	# LV:L1
+**	SFPSETMAN	L1, L0, 0, 0
+**	SFPMOV	L0, L1, 2
+**	# WRITE L0
+**	ret
+*/
+
+void sfpsetman_i_lv (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x123;
+
+  r = __builtin_rvtt_sfpsetman_i_lv (ibuf, r, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z14sfpsetman_i_lvj:
+**	# READ L0
+**	SFPLOADI	L2, 291, 2
+**	SFPLOADI	L2, 0, 8	# LV:L2
+**	SFPMOV	L1, L0, 2
+**	SFPMOV	L1, L2, 0	# LV:L1
+**	SFPSETMAN	L1, L0, 0, 0	# LV:L1
+**	SFPMOV	L0, L1, 2
+**	# WRITE L0
+**	ret
+*/
+
+// { dg-final { scan-rtl-dump-times {\(reg[^\n]*\)\s*\(const_int [^\n]*\s*\] UNSPECV_SFPSETSGN\)} 2 "expand" } }
+void sfpsetsgn_i (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 1;
+
+  r = __builtin_rvtt_sfpsetsgn_i (ibuf, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z11sfpsetsgn_ij:
+**	# READ L0
+**	SFPSETSGN	L0, L0, 1, 1
+**	# WRITE L0
+**	ret
+*/
+
+void sfpsetsgn_i_lv (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 1;
+
+  r = __builtin_rvtt_sfpsetsgn_i_lv (ibuf, r, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z14sfpsetsgn_i_lvj:
+**	# READ L0
+**	SFPSETSGN	L0, L0, 1, 1	# LV:L0
 **	# WRITE L0
 **	ret
 */
