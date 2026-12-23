@@ -34,3 +34,32 @@ void sfploadi_lv (unsigned n) {
 **	# WRITE L0
 **	ret
 */
+
+// { dg-final { scan-rtl-dump-times {\(reg[^\n]*\)\s*\(const_int [^\n]*\s*\] UNSPECV_SFPLOAD\)} 2 "expand" } }
+void sfpload (unsigned n) {
+  unsigned a = n, b = n, v = a - b + 0x123;
+
+  auto r = __builtin_rvtt_sfpload (ibuf, v, 0, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z7sfploadj:
+**	SFPLOAD	L0, 291, 0, 0
+**	# WRITE L0
+**	ret
+*/
+
+void sfpload_lv (unsigned n) {
+  unsigned a = n, b = n, v = a - b + 0x123;
+
+  auto lv = __builtin_rvtt_sfpreadlreg (0);
+  auto r = __builtin_rvtt_sfpload_lv (ibuf, lv, v, 0, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z10sfpload_lvj:
+**	# READ L0
+**	SFPLOAD	L0, 291, 0, 0	# LV:L0
+**	# WRITE L0
+**	ret
+*/
