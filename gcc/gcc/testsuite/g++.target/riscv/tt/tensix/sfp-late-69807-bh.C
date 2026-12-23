@@ -77,3 +77,69 @@ void sfpstore (unsigned n) {
 **	SFPSTORE	L0, 291, 0, 0
 **	ret
 */
+
+// The immediate is shifted into the instruction word; 0x120 << 8 is
+// a single lui, so cse folds the shift and combine can then
+// propagate the constant into the SFPMULI/SFPADDI insn.  An immediate
+// such as 0x123 stays dynamic, see #71399.
+// { dg-final { scan-rtl-dump-times {\(reg[^\n]*\)\s*\(const_int [^\n]*\s*\] UNSPECV_SFPMULI\)} 2 "expand" } }
+void sfpmuli (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x120;
+
+  r = __builtin_rvtt_sfpmuli (ibuf, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z7sfpmulij:
+**	# READ L0
+**	SFPMULI	L0, 288, 0
+**	# WRITE L0
+**	ret
+*/
+
+void sfpmuli_lv (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x120;
+
+  r = __builtin_rvtt_sfpmuli_lv (ibuf, r, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z10sfpmuli_lvj:
+**	# READ L0
+**	SFPMULI	L0, 288, 0	# LV:L0
+**	# WRITE L0
+**	ret
+*/
+
+// { dg-final { scan-rtl-dump-times {\(reg[^\n]*\)\s*\(const_int [^\n]*\s*\] UNSPECV_SFPADDI\)} 2 "expand" } }
+void sfpaddi (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x120;
+
+  r = __builtin_rvtt_sfpaddi (ibuf, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z7sfpaddij:
+**	# READ L0
+**	SFPADDI	L0, 288, 0
+**	# WRITE L0
+**	ret
+*/
+
+void sfpaddi_lv (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x120;
+
+  r = __builtin_rvtt_sfpaddi_lv (ibuf, r, r, v, 0, 0, 0);
+  __builtin_rvtt_sfpwritelreg (r, 0);
+}
+/*
+**_Z10sfpaddi_lvj:
+**	# READ L0
+**	SFPADDI	L0, 288, 0	# LV:L0
+**	# WRITE L0
+**	ret
+*/
