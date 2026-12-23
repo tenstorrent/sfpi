@@ -156,11 +156,14 @@ emit_replacement (gimple_stmt_iterator &gsi, const rvtt_insn_data *insnd, gcall 
 		       && insnd->num_imms () == 1
 		       && !new_insnd->has_imms ());
 
-  gimple_call_set_arg (stmt, new_insnd->src_arg (insnd->num_srcs ()), imm);
-  gimple_call_set_arg (stmt, new_insnd->mod_arg (), mod);
+  if (insnd->is_live ())
+    gimple_call_set_arg (stmt, new_insnd->live_arg (),
+			 gimple_call_arg (call, insnd->live_arg ()));
   for (unsigned ix = insnd->num_srcs (); ix--; )
     gimple_call_set_arg (stmt, new_insnd->src_arg (ix),
 			 gimple_call_arg (call, insnd->src_arg (ix)));
+  gimple_call_set_arg (stmt, new_insnd->src_arg (insnd->num_srcs ()), imm);
+  gimple_call_set_arg (stmt, new_insnd->mod_arg (), mod);
   for (unsigned ix = new_insnd->mod_arg () + 1, jx = insnd->id_arg () + 1,
 	 limit = new_insnd->num_args (); ix != limit; ix++, jx++)
     gimple_call_set_arg (stmt, ix, gimple_call_arg (call, jx));
