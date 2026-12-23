@@ -74,12 +74,12 @@ void store_var (unsigned addr) {
 /*
 **_Z9store_varj:
 **	# READ L3
-**	slli	a0,a0,18
-**	lui	a4,%hi\(_ZN7ckernel13instrn_bufferE\)
-**	li	a5, 1916256256	# 1:7237c000
-**	lw	a4,%lo\(_ZN7ckernel13instrn_bufferE\)\(a4\)
-**	srli	a0,a0,18
-**	add	a0,a0,a5
-**	sw	a0, 0\(a4\)	# 1:SFPSTORE	L3, -, 7, 3
+**	slli	a5,a0,18
+**	lui	a3,%hi\(_ZN7ckernel13instrn_bufferE\)
+**	li	a4, 1916256256	# 1:7237c000
+**	lw	a3,%lo\(_ZN7ckernel13instrn_bufferE\)\(a3\)
+**	srli	a5,a5,18
+**	add	a5,a5,a4
+**	sw	a5, 0\(a3\)	# 1:SFPSTORE	L3, -, 7, 3
 **	ret
 */

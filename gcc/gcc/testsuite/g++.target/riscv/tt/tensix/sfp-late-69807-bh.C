@@ -63,3 +63,17 @@ void sfpload_lv (unsigned n) {
 **	# WRITE L0
 **	ret
 */
+
+// { dg-final { scan-rtl-dump-times {\(reg[^\n]*\)\s*\(const_int [^\n]*\s*\] UNSPECV_SFPSTORE\)} 1 "expand" } }
+void sfpstore (unsigned n) {
+  auto r = __builtin_rvtt_sfpreadlreg (0);
+  unsigned a = n, b = n, v = a - b + 0x123;
+
+  __builtin_rvtt_sfpstore (ibuf, r, v, 0, 0, 0, 0);
+}
+/*
+**_Z8sfpstorej:
+**	# READ L0
+**	SFPSTORE	L0, 291, 0, 0
+**	ret
+*/
