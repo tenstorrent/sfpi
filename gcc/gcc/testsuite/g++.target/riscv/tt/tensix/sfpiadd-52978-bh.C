@@ -51,9 +51,8 @@ void two () {
 **	# READ L0
 **	SFPIADD	L1, L0, -2047, 5
 **	SFPIADD	L1, L1, -2048, 5
-**	SFPIADD	L1, L1, 2047, 5
-**	SFPMOV	L0, L2, 2
-**	SFPIADD	L0, L1, 0, 4
+**	SFPIADD	L0, L1, 2047, 5
+**	SFPIADD	L0, L2, 0, 4
 **	# WRITE L0
 **	ret
 */

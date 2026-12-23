@@ -23,6 +23,10 @@
   (and (match_code "unspec")
        (match_test "XINT (op, 1) == UNSPEC_SFPCSTLREG")))
 
+(define_predicate "scstlreg_operand"
+  (and (match_operand 0 "cstlreg_operand")
+       (match_test "INTVAL (XVECEXP (op, 0, 0)) < 12")))
+
 (define_predicate "noval_operand"
   (and (match_code "unspec")
        (match_test "XINT (op, 1) == UNSPEC_SFPNOVAL")))

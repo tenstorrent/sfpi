@@ -76,8 +76,7 @@ void addi (unsigned val) {
 **	li	a4, 1897398272	# 2:71180000
 **	add	a0,a0,a4
 **	sw	a0, 0\(a5\)	# 2:SFPLOADI	L1, -, 8	# LV:L1
-**	SFPMOV	L2, L0, 2
-**	SFPIADD	L2, L1, 0, 0
+**	SFPIADD	L1, L0, 0, 0
 **	SFPMOV	L0, L9, 0	# LV:L0
 **	SFPENCC	3, 10
 **	SFPSTORE	L0, 0, 0, 0, 0, 0
