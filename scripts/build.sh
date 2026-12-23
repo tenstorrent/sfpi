@@ -151,7 +151,7 @@ if [[ -z $sfpi_grandparent ]]; then
     sfpi_grandparent=${sfpi_grandparent%%-*}
 fi
 
-echo "INFO: Version: $sfpi_version < $sfpi_parent < $sfpi_grandparent"
+echo "INFO: Version: $sfpi_version ← $sfpi_parent ← $sfpi_grandparent"
 
 # A toolchain for another arch (--cross-arch) is a Canadian cross:
 # built here, it runs on $cross_arch Linux and targets the Tensix.
