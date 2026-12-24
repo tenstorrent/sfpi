@@ -287,6 +287,10 @@ mtt-fix-whraw
 Target Alias(mtt-fix-raw)
 Deprecated in favor of -mtt-fix-raw
 
+mtt-init-code
+Target Var(riscv_tt_init_code) Init(1) PchIgnore
+Replace calls to rvtt_init_data and rvtt_init_tdata functions with code that initializes exactly the static-storage objects of the program, which then need neither a load image nor clearing.  Enabled by default.
+
 mtt-optimize-extend
 Target Var(riscv_tt_opt_extend) Init(-1)
 TT-specific removal of extraneous zero/sign extension operations.

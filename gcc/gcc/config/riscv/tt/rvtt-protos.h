@@ -127,6 +127,14 @@ extern gimple_opt_pass *make_pass_rvtt_dce (gcc::context *ctxt);
 extern gimple_opt_pass *make_pass_rvtt_immload_combine (gcc::context *ctxt);
 extern gimple_opt_pass *make_pass_rvtt_immload_shorten (gcc::context *ctxt);
 extern gimple_opt_pass *make_pass_rvtt_immvar_expand (gcc::context *ctxt);
+extern gimple_opt_pass *make_pass_rvtt_init_code (gcc::context *ctxt);
+class simple_ipa_opt_pass;
+extern simple_ipa_opt_pass *make_pass_rvtt_init_code_order (gcc::context *ctxt);
+extern bool rvtt_init_code_section_p (const char *name,
+				      bool data_only = false);
+extern void rvtt_init_code_finish ();
+extern tree rvtt_handle_init_attribute (tree *node, tree name, tree args,
+					int flags, bool *no_add_attrs);
 extern gimple_opt_pass *make_pass_rvtt_iptr_anull (gcc::context *ctxt);
 extern gimple_opt_pass *make_pass_rvtt_noval_elide (gcc::context *ctxt);
 extern gimple_opt_pass *make_pass_rvtt_live (gcc::context *ctxt);

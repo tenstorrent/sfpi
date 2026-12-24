@@ -978,6 +978,14 @@ static const attribute_spec riscv_gnu_attributes[] =
   
   { "rvtt_reg_ptr", 0, 0, false, true, false, true, NULL, NULL },
 
+  // Tenstorrent: a call to an undefined function so declared is replaced
+  // by code that initializes the program's static-storage (init_data) or
+  // thread-local (init_tdata) objects.  See -mtt-init-code.
+  { "rvtt_init_data", 0, 0, true, false, false, false,
+    rvtt_handle_init_attribute, NULL },
+  { "rvtt_init_tdata", 0, 0, true, false, false, false,
+    rvtt_handle_init_attribute, NULL },
+
   // Annotated internally
   { "__xtt_vector", 0, 0, false, true, false, true, NULL, NULL },
 };
@@ -8527,10 +8535,45 @@ riscv_in_small_data_p (const_tree x)
   if (VAR_P (x) && DECL_SECTION_NAME (x))
     {
       const char *sec = DECL_SECTION_NAME (x);
+      // Tenstorrent: an object that -mtt-init-code initializes is small
+      // data by its size, as it would be without the section.
+      if (rvtt_init_code_section_p (sec, true))
+	return riscv_size_ok_for_small_data_p (int_size_in_bytes
+					       (TREE_TYPE (x)));
       return strcmp (sec, ".sdata") == 0 || strcmp (sec, ".sbss") == 0;
     }
 
   return riscv_size_ok_for_small_data_p (int_size_in_bytes (TREE_TYPE (x)));
+}
+
+/* Implement TARGET_SECTION_TYPE_FLAGS.  */
+
+static unsigned int
+riscv_section_type_flags (tree decl, const char *name, int reloc)
+{
+  unsigned int flags = default_section_type_flags (decl, name, reloc);
+
+  // Tenstorrent: the objects that -mtt-init-code initializes share
+  // their sections whether or not they are const: all are written,
+  // once, by the generated code.  They keep their initializers until
+  // that code is generated, so the section is not BSS to varasm.
+  if (rvtt_init_code_section_p (name))
+    flags = (flags | SECTION_WRITE) & ~(SECTION_RELRO | SECTION_BSS);
+
+  return flags;
+}
+
+/* Implement TARGET_ASM_NAMED_SECTION.  */
+
+static void
+riscv_asm_named_section (const char *name, unsigned int flags, tree decl)
+{
+  // Tenstorrent: by the time they are emitted, the objects that
+  // -mtt-init-code initializes have no contents.
+  if (rvtt_init_code_section_p (name))
+    flags = (flags | SECTION_BSS) & ~SECTION_NOTYPE;
+
+  default_elf_asm_named_section (name, flags, decl);
 }
 
 /* Switch to the appropriate section for output of DECL.  */
@@ -12226,6 +12269,9 @@ riscv_file_start (void)
 void
 riscv_file_end ()
 {
+  // Tenstorrent
+  rvtt_init_code_finish ();
+
   file_end_indicate_exec_stack ();
   unsigned long feature_1_and = 0;
 
@@ -16985,6 +17031,12 @@ riscv_prefetch_offset_address_p (rtx x, machine_mode mode)
 
 #undef TARGET_HAVE_SRODATA_SECTION
 #define TARGET_HAVE_SRODATA_SECTION true
+
+#undef TARGET_SECTION_TYPE_FLAGS
+#define TARGET_SECTION_TYPE_FLAGS riscv_section_type_flags
+
+#undef TARGET_ASM_NAMED_SECTION
+#define TARGET_ASM_NAMED_SECTION riscv_asm_named_section
 
 #undef TARGET_ASM_SELECT_SECTION
 #define TARGET_ASM_SELECT_SECTION riscv_select_section
